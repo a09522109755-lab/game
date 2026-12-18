@@ -2,7 +2,10 @@ import Phaser from 'phaser'
 import {SyncBattle} from './battle.js'
 import {Transport} from './clock.js'
 import {monitor} from './monitor.js'
-import {balance as cfg} from './difficulty.js'
+import {makeArrival} from './arrival-sound.js'
+import {leaveArrival} from './arrival.js'
+import {usePortrait} from './boss-art.js'
+import {balance as cfg,presets} from './difficulty.js'
 import {songs,section,layers} from './timeline.js'
 import {draw,ready} from './view.js'
 import stage from './audio/stage.mp3'
@@ -10,7 +13,21 @@ import boss from './audio/boss.mp3'
 
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
 let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
-let debug=false
+let debug=false,arrivalBuffer
+for(const [key,item] of Object.entries(presets))$('preset').add(new Option(item.label,key))
+$('portrait').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ try{
+   await usePortrait(file)
+   $('artState').textContent='已載入本機立繪。重新整理網頁即可移除。'
+ }catch{$('artState').textContent='無法讀取，請選擇 PNG、WebP 或 JPEG。'}
+}
+function practice(){
+ const n=(id,fallback)=>$(id).value===''?fallback:+$(id).value
+ return {layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked,
+   life:n('lives',cfg.lives),uses:n('uses',cfg.bombs),power:n('initial',cfg.startPower),preset:$('preset').value}
+}
 function inspect(enabled){
  debug=enabled
  $('inspector').hidden=!debug;$('live').hidden=debug
@@ -26,7 +43,7 @@ try{
  for(const k of Object.keys(settings))if(Number.isFinite(saved?.[k]))settings[k]=saved[k]
 }catch{}
 function apply(){
- if(audio)transport.output.gain.value=settings.music/100
+ if(audio)transport.output.gain.value=(run?.arrival?settings.fx:settings.music)/100
  $('vol').textContent=settings.music+'%'
  $('svol').textContent=settings.fx+'%'
  $('delta').textContent=(settings.offset>0?'+':'')+settings.offset+' ms'
@@ -61,9 +78,17 @@ const fxMap={bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
  upgrade:[660,.32,1320],pop:[270,.14,65],victory:[440,.7,880],shot:[970,.048,420]}
 let lastShot=-1
 function effect(id){
+ if(id==='bomb'&&run?.hero.ultimate.sound){
+   run.hero.ultimate.sound.forEach((spec,i)=>tone(spec,i*.062))
+   return
+ }
  const spec=fxMap[id]
  if(!spec||!settings.fx)return
- const [hz,d,end]=spec,t=audio.currentTime
+ tone(spec,0,id)
+}
+function tone(spec,delay,id){
+ if(!settings.fx)return
+ const [hz,d,end]=spec,t=audio.currentTime+delay
  if(id==='shot'){
    if(t-lastShot<.14)return
    lastShot=t
@@ -94,28 +119,34 @@ function modal(mode,heading,report,buttons){
  $('actions').firstChild?.focus()
 }
 function home(){
- generation++;transport?.pause();keys.clear();panel.close()
+ generation++;run?.endUltimate();transport?.pause();keys.clear();panel.close()
  $('menu').hidden=false;$('game').hidden=true;state='home';run=null
 }
-async function start(track,at=0,training=false,carry=0,opts={}){
+async function start(track,at=0,training=false,carry=null,opts={}){
  const token=++generation
- transport?.pause()
- modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
+ run?.endUltimate();transport?.pause()
+ if(carry)state='loading'
+ else modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
  try{
    await unlock()
    const [buffer]=await Promise.all([decode(track),ready])
    if(token!==generation)return
    at=Math.min(Math.max(0,at),buffer.duration-.12)
-   attempt={track,at,training,carry,opts};roadScore=carry
-   run=new SyncBattle(track,at,{...opts,event:effect,offset:settings.offset/1000,training})
-   inspect(opts.debug??false)
+   attempt={track,at,training,carry,opts};roadScore=carry?.score??0
+   run=new SyncBattle(track,at,{...opts,carry,event:effect,offset:settings.offset/1000,training})
+   $('skip').hidden=true;$('developer').disabled=false;$('toggle').disabled=false
+   apply();inspect(opts.debug??false)
    $('menu').hidden=true;$('game').hidden=false;panel.close()
    $('track').textContent=run.song.title
-   $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　試 作':'STAGE　02　／　試 射'
+   $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　付 喪 神':'STAGE　02　／　道 中'
    $('field').querySelector('canvas')?.blur()
-   keys.clear();state='playing';transport.play(buffer,at)
+   if(!carry)keys.clear()
+   state='playing';transport.play(buffer,at)
    hud(at)
-   if(track==='stage')decode('boss').catch(()=>{})
+   if(track==='stage'){
+     arrivalBuffer??=makeArrival(audio)
+     decode('boss').catch(()=>{})
+   }
    if(document.hidden)pause()
  }catch(err){
    console.error(err)
@@ -124,29 +155,47 @@ async function start(track,at=0,training=false,carry=0,opts={}){
 }
 function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry,attempt.opts)}
 function resume(){
- if(!run||run.over)return
- unlock();panel.close();keys.clear();state='playing';transport.resume()
+ if(!run||run.over&&!run.arrival)return
+ unlock();panel.close();keys.clear();state=run.arrival?'arrival':'playing';transport.resume()
 }
 function pause(){
- if(state!=='playing')return
+ if(state!=='playing'&&state!=='arrival')return
  transport.pause()
- modal('paused','暫停',run.song.title+'　'+time(transport.position),
-   [['繼續遊戲',resume],['重新挑戰',retry],['時間軸',editor],['返回標題',home]])
+ const arriving=!!run.arrival
+ modal('paused','暫停',(arriving?'登場演出':run.song.title)+'　'+time(transport.position),
+   [['繼續遊戲',resume],['重新挑戰',retry],arriving?['略過登場',()=>{panel.close();state='arrival';skip()}]:['時間軸',editor],['返回標題',home]])
 }
+function skip(){
+ if(state!=='arrival'||run.arrival.leaving)return
+ transport.pause()
+ const previous=run
+ leaveArrival(run,carry=>{
+   if(run===previous&&state==='arrival')start('boss',0,run.training,carry,{...attempt.opts,debug})
+ })
+}
+$('skip').onclick=skip
 function finish(){
  transport.pause()
- if(run.won&&run.track==='stage'){
-   start('boss',0,run.training,run.score,{...attempt.opts,power:run.power,debug})
+ if(run.arrival){
+   state='arrival';apply()
+   $('skip').hidden=false;$('developer').disabled=true
+   $('mode').textContent='強 敵 登 場'
+   $('track').textContent='三味線付喪神'
+   $('toggle').disabled=true
+   $('signal').textContent='過場保護　／　必殺停用'
+   $('signal').style.color='#ffdf93'
+   $('skillTime').textContent=''
+   transport.play(arrivalBuffer)
    return
  }
  effect(run.won?'victory':'hit')
  const title=run.won?(run.survival?'生存比較完成':'終曲落幕'):'挑戰失敗'
  const prefix=run.training?'無傷練習　':attempt.at?'跳段測試　':''
  const result=prefix+time(transport.position)+'　／　'+stamp(run.song.duration)+
-   '\n本局分數　'+(run.score+roadScore)+'　　擦彈　'+run.graze+
+   '\n本局分數　'+run.score+'　　擦彈　'+run.graze+
    (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*cfg.breakScore:'\n擊破燈籠　'+run.kills)+
    (run.reprises?'\n終章重奏　'+run.reprises+' 次':'')+
-   (roadScore?'\n含一般戰試射分數　'+roadScore:'')
+   (roadScore?'\n含道中分數　'+roadScore:'')
  modal('result',title,result,[['重新挑戰',retry],['時間軸',editor],['從頭挑戰 Boss',()=>start('boss')],['返回標題',home]])
 }
 function updateSeek(t){
@@ -169,15 +218,21 @@ function chooseTrack(t){
  updateSeek(t)
 }
 function editor(){
+ if(run?.arrival)return
  prior=state
  if(state==='playing')transport.pause()
  modal('edit','音樂時間軸','',[
-   ['跳至此處試玩',()=>start($('which').value,+$('seek').value,$('training').checked,0,{layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked})],
+   ['跳至此處試玩',()=>start($('which').value,+$('seek').value,$('training').checked,null,practice())],
    ['返回',cancelEdit]])
  $('which').value=run?.track||'boss'
  $('training').checked=run?.training||false
  $('survival').checked=run?.survival||false
  $('layer').value=run?.layer||'all'
+ const options=run?attempt.opts:{}
+ $('preset').value=options.preset??'tuned'
+ $('lives').value=options.life??cfg.lives
+ $('uses').value=options.uses??cfg.bombs
+ $('initial').value=options.power??cfg.startPower
  $('debug').checked=run?debug:false
  chooseTrack(run?transport.position:0)
 }
@@ -201,19 +256,27 @@ panel.oncancel=e=>{e.preventDefault();escape()}
 function escape(){
  if(state==='edit')cancelEdit()
  else if(state==='paused')resume()
- else if(state==='playing')pause()
+ else if(state==='playing'||state==='arrival')pause()
  else if(state!=='home')home()
 }
 window.addEventListener('keydown',e=>{
  const code=e.code
  if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(state==='arrival'&&['Space','Enter','KeyZ'].includes(code)){e.preventDefault();if(!e.repeat)skip();return}
  if(code==='F2'&&state==='playing'){e.preventDefault();if(!e.repeat)inspect(!debug);return}
  if(code==='Escape'){e.preventDefault();if(!e.repeat)escape();return}
  if(code==='KeyT'&&['playing','home','paused'].includes(state)){
    e.preventDefault();if(!e.repeat)editor();return
  }
  if(state==='home'&&['Enter','KeyZ'].includes(code)&&document.activeElement.tagName!=='BUTTON'){
-   e.preventDefault();if(!e.repeat)start('boss');return
+   e.preventDefault();if(!e.repeat)start('stage');return
+ }
+ if(state==='arrival'){
+   if(code==='KeyX'){e.preventDefault();return}
+   if(code.startsWith('Arrow')||code.startsWith('Shift')||/^Key[WASD]$/.test(code)){
+     e.preventDefault();keys.add(code)
+   }
+   return
  }
  if(state!=='playing')return
  if(code.startsWith('Arrow')||['Space','Enter','Tab','KeyX'].includes(code))e.preventDefault()
@@ -235,12 +298,14 @@ function hud(t){
  $('progress').style.width=(100*t/run.song.duration)+'%'
  beatEls.forEach((el,j)=>el.classList.toggle('on',Math.floor(run.tick/2)%4===j))
  put('bar',run.song.bpm+' BPM  ·  '+(run.bar<0?'序':('第 '+(run.bar+1)+' 小節')))
- put('score',String(run.score+roadScore).padStart(9,'0'))
+ put('score',String(run.score).padStart(9,'0'))
  put('life','♥'.repeat(run.life));put('bombs','◆'.repeat(run.bombs)||'—')
  put('graze',run.graze);put('breaks',run.boss?run.breaks+'/7':run.kills)
  const target=run.hero.thresholds[run.level]
  put('focus','Lv.'+run.level+'　'+run.hero.modes[+run.player.focus]+'　P '+run.power+(target?'/'+target:' MAX'))
  $('powerFill').style.width=(100*run.power/(target||run.power))+'%'
+ const cast=run.effects.ultimate
+ put('skillTime',cast?run.hero.ultimate.name+'　'+(cast.remaining/60).toFixed(1)+' s　'+(run.hero.ultimate.limit-cast.absorbed)+' 枚':'')
  monitor(run,debug)
 }
 class Rhythm extends Phaser.Scene{
@@ -248,6 +313,16 @@ class Rhythm extends Phaser.Scene{
    this.game.events.on('postrender',()=>{if(run)draw(this.game.context,run)})
  }
  update(){
+   if(state==='arrival'){
+     if(audio.state!=='running'){pause();return}
+     if(run.arrival.leaving){run.arrival.resume?.();return}
+     const t=run.arrival.elapsed=transport.position
+     put('timer',time(t)+' / '+time(arrivalBuffer.duration))
+     $('progress').style.width=100*t/arrivalBuffer.duration+'%'
+     put('bar','演出中　・　Enter 略過')
+     if(t>=arrivalBuffer.duration-.0001)skip()
+     return
+   }
    if(state!=='playing')return
    if(audio.state!=='running'){pause();return}
    const t=transport.position

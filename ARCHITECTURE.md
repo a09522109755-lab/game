@@ -77,7 +77,7 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 - ceremony.js 負責面具、狐火、月光與九尾剪影。第 300 幀觸發 climax，顯示終式名稱。第 373 幀換成最終精靈，最後 17 幀淡入戰場。第 390 幀解除鎖定。
 - 音樂沿用原 Boss 主題材料，前三式為 108、128、152 BPM，終式為 180 BPM。music.js 預解碼下一首曲子，第三式同時預解碼鈴聲與終式。解放期間暫停會同步凍結當前音軌的播放位置。更動 downbeat 時應同步調整 music/wedding.py 的單次音軌。
 
-## 第二關 3.2 音樂戰
+## 第二關 3.3 音樂戰
 
 第二關保留獨立建置、共用 Battle 與角色程式。第一關的 src、素材、關卡入口和存檔未更動。
 
@@ -90,4 +90,22 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 
 ### 破防與重奏
 
-前六段歸零後等待下一個 section 事件，當段只保留弱化鼓環。最終段歸零後標示 defeated，清場、停止射擊並保護玩家，曲終才結算。complete() 在曲終且未擊破時傳回重播起點。main.js 沿用 Transport.play 重放原緩衝區，僅重建終句的 Cursor。epoch 將重播的音訊區間映射到連續模擬時間，確保敵彈年齡、生命、分數、剩餘血量、火力與獎勵不會重置。生存比較只改曲終判定。重新挑戰或主動跳段會建立新的戰鬥。
+前六段歸零後等待下一個 section 事件，3.3 當段保留弱鼓環與兩對旋律彈，3.2 預設只保留弱鼓環。最終段歸零後標示 defeated，清場、停止射擊並保護玩家，曲終才結算。complete() 在曲終且未擊破時傳回重播起點。main.js 沿用 Transport.play 重放原緩衝區，僅重建終句的 Cursor。epoch 將重播的音訊區間映射到連續模擬時間，確保敵彈年齡、生命、分數、剩餘血量、火力與獎勵不會重置。生存比較只改曲終判定。重新挑戰或主動跳段會建立新的戰鬥。
+
+### 道中、登場與 Boss
+
+- `sync/main.js` 只使用一個 Transport。道中曲解碼後預載 Boss 曲。道中播放至尾端才呼叫 `SyncBattle.complete()`，結束該場模擬並建立 `arrival`。此時尚未結算剩餘資源。殘彈轉為只讀的光點座標，停止射擊、碰撞、敵人更新與 X 消耗。
+- `sync/arrival-sound.js` 產生 6.4 秒立體聲撥弦緩衝，使用音效音量。登場與 `sync/arrival-view.js` 都以這段音源的位置計時。暫停保留位置，略過與自然結束共用 `leaveArrival`，先停止舊音源再由零秒播放 Boss 曲。保留播放時鐘與譜面原點，過場時長不加入 Boss 拍點。
+- `sync/arrival.js` 的 `entrance.name` 留空，只顯示類型。未來可傳入 `hooks.beforeBoss(run, next, scene)`，沿用 Battle.cue 暫留最後一幀，呼叫 next 才接曲。leaving 與啟動序號防止二次接曲或舊的解碼結果復活。
+- 交接快照包含角色定義、位置、集中狀態、浮游砲位置、生命、必殺次數、Power、未滿 24 點的傷害、分數、擊破與擦彈。等級按角色曲線重新計算。進場保護 60 幀，清除持續技能、殘彈及舊受擊計時。連戰進入 Boss 後按重新挑戰會重用交接快照。單獨練習與跳段使用面板初值。
+- `sync/boss-art.js` 按照 portrait、idle、pluck、beat、drop、defeat 選圖，缺少姿態時共用主圖。位移、浮動、殘影、落敗淡出只作用在 Canvas。戰鬥沿用中心座標與半徑 38 的射擊命中圈，人物接觸判定沿用 Battle。檔案預覽解碼完成後立即釋放 Object URL。
+
+### 角色必殺技
+
+`sync/ultimate.js` 以 syncMio 延伸花守澪，保留第一關原定義。共用 Battle.activate 負責鎖定、消耗、技能事件，Battle.tickEffect 每個模擬步呼叫角色的 tick。啟動只清彈一次。短暫防護由 guard 檢查，不覆蓋玩家的受擊無敵。結界在碰撞前從敵彈池攔截，轉存至本次施放的花瓣池。花瓣選擇最近存活目標，命中沿用 SyncBattle.hurt、破防及 Power 累計。
+
+切入圖、演出與效果由 `sync/ultimate-view.js` 依角色設定選取，避開自機所在的半場，敵彈最後繪製。音效由角色的 sound 陣列定義。技能自然結束或死亡、離場、再挑戰、換段練習、交接及最終擊破時執行 end，清掉未命中的花瓣。暫停不推進模擬。一般音樂分段切換不取消結界。
+
+### 難度與譜面
+
+`sync/difficulty.js` 的 original、tuned、hard 是開發預設。主攻起音、休止和分段血量共用，`sync/timeline.js` 為各自的終式彈列預建獨立事件表。每局以自身 Cursor 讀取，切換預設不修改正在播放的譜面。詳見 [平衡紀錄](BALANCE.md)。

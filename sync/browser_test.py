@@ -27,9 +27,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss',survival=False,layer='all'):
+    def jump(t,track='boss',survival=False,layer='all',preset='tuned',loadout=(7,4,20)):
         page.keyboard.press('t')
         page.select_option('#which',track)
+        page.select_option('#preset',preset)
+        for field,value in zip(('lives','uses','initial'),loadout):
+            page.locator('#'+field).fill(str(value))
         page.locator('#seconds').fill(str(t))
         page.locator('#training').check()
         page.locator('#survival').set_checked(survival)
@@ -60,19 +63,28 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_timeout(350)
         page.keyboard.press('x')
         page.wait_for_timeout(120)
-        assert len(page.locator('#bombs').text_content())==3
+        page.keyboard.press('x')
+        skill=page.locator('#skillTime')
+        uses=page.locator('#bombs')
+        assert len(uses.text_content())==3 and '千櫻結界' in skill.text_content()
+        page.wait_for_timeout(1050)
         page.keyboard.press('Escape')
         timer=page.locator('#timer')
-        frozen=timer.text_content()
+        frozen=timer.text_content(),skill.text_content()
         page.wait_for_timeout(400)
-        assert timer.text_content()==frozen
+        assert (timer.text_content(),skill.text_content())==frozen
         page.keyboard.press('Escape')
         page.wait_for_timeout(300)
-        assert timer.text_content()!=frozen
+        assert timer.text_content()!=frozen[0] and skill.text_content()!=frozen[1]
+        page.wait_for_function("!document.querySelector('#skillTime').textContent")
+        page.keyboard.press('x')
+        page.wait_for_timeout(150)
+        assert len(uses.text_content())==2
         page.keyboard.press('Escape')
         page.locator('#actions button').nth(1).click()
         page.wait_for_timeout(350)
         assert page.evaluate('starts.at(-1)[2]')==0
+        assert not skill.text_content() and len(uses.text_content())==4
         page.keyboard.press('t')
         page.locator('#offset').fill('50')
         page.keyboard.press('Escape')
@@ -88,16 +100,59 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         jump(24.1,layer='hat')
         page.wait_for_timeout(950)
         assert '峰值 0' in page.locator('#counts').text_content()
-        jump(24.1,layer='kick')
-        page.wait_for_timeout(900)
-        assert '峰值 16' in page.locator('#counts').text_content()
+        for preset,count in [('original',16),('tuned',18),('hard',20)]:
+            jump(24.1,layer='kick',preset=preset)
+            page.wait_for_timeout(900)
+            assert f'峰值 {count}' in page.locator('#counts').text_content()
+        page.keyboard.press('x')
+        page.wait_for_timeout(100)
+        assert skill.text_content()
         jump(188.4,survival=True)
+        assert not skill.text_content()
         page.wait_for_selector('#panel[open]')
         assert '生存比較完成' in page.locator('#heading').text_content()
         page.locator('#actions button').last.click()
-        jump(59.2,'stage')
-        page.wait_for_timeout(1500)
-        assert page.locator('#track').text_content().startswith('Ritual')
+        def check_boss():
+            page.wait_for_selector('#skip',state='hidden',timeout=9000)
+            assert page.locator('#track').text_content().startswith('Ritual')
+            assert page.evaluate('starts.at(-1)[0]>189 && starts.at(-1)[2]===0')
+            assert len(page.locator('#life').text_content())==4
+            assert len(uses.text_content())==2 and not skill.text_content()
+            assert 'Lv.4' in page.locator('#focus').text_content()
+        jump(59.2,'stage',loadout=(4,2,205))
+        page.wait_for_selector('#skip:visible')
+        assert abs(page.evaluate('starts.at(-1)[0]')-6.4)<.001
+        page.keyboard.press('x')
+        page.wait_for_timeout(400)
+        page.keyboard.press('Escape')
+        frozen=timer.text_content()
+        page.wait_for_timeout(400)
+        assert timer.text_content()==frozen
+        page.keyboard.press('Escape')
+        check_boss()
+        jump(58.6,'stage',loadout=(4,3,205))
+        page.keyboard.press('x')
+        page.wait_for_timeout(150)
+        assert skill.text_content()
+        page.wait_for_selector('#skip:visible')
+        assert not skill.text_content()
+        before=page.evaluate('starts.length')
+        page.keyboard.down('Shift')
+        page.keyboard.press('Space')
+        page.keyboard.press('Enter')
+        check_boss()
+        assert page.evaluate('starts.length')==before+1
+        page.wait_for_function("document.querySelector('#focus').textContent.includes('集中射擊')")
+        page.keyboard.up('Shift')
+        page.keyboard.press('t')
+        page.locator('summary').click()
+        # Neutral test image exercises local decoding, without distributing any character art.
+        import base64
+        png=page.evaluate("document.createElement('canvas').toDataURL().split(',')[1]")
+        page.locator('#portrait').set_input_files({'name':'empty.png','mimeType':'image/png','buffer':base64.b64decode(png)})
+        page.wait_for_function("document.querySelector('#artState').textContent.includes('已載入')")
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
         assert page.evaluate("localStorage.getItem('tsukikage.v1')")is None
     assert not errors, errors[:3]
     browser.close()

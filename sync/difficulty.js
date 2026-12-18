@@ -10,3 +10,24 @@ export const balance={
  finale:{rows:8,columns:11,spacing:21,speed:2.92,halfGap:88,sway:38,interval:.19},
  breakScore:6000,breakEvery:2,seekProtection:100
 }
+
+// Same score and timing across presets. Rows refer to the seven musical sections.
+const original={
+ label:'3.2 原始',counts:balance.kick.counts,broken:6,stagger:0,lateBend:0,
+ curveSpeed:1,reverse:0,aimLead:0,subRadius:12,subSpread:0,
+ echo:0,echoSpeed:1,brokenPairs:0,finale:balance.finale
+}
+const tuned={
+ label:'3.3 調整',counts:[12,12,18,18,22,12,24],broken:8,stagger:.52,lateBend:.22,
+ curveSpeed:1.12,reverse:.009,aimLead:12,subRadius:14,subSpread:.10,
+ echo:5,echoSpeed:.78,brokenPairs:2,
+ finale:{...balance.finale,rows:9,halfGap:76,sway:44,interval:.17}
+}
+export const presets={
+ original,tuned,
+ hard:{...tuned,label:'高難度測試',counts:[12,14,20,20,24,12,26],broken:10,stagger:.68,lateBend:.27,
+   curveSpeed:1.17,reverse:.013,aimLead:17,subSpread:.14,echo:7,brokenPairs:3,
+   finale:{...tuned.finale,rows:10,halfGap:68,sway:47,interval:.15}}
+}
+export const practiceLimits={lives:9,uses:9}
+export function profile(key){return presets[key]??presets.tuned}

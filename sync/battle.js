@@ -1,7 +1,9 @@
 import {Battle,distance} from '../src/battle.js'
 import {Trace} from './trace.js'
-import {balance as cfg} from './difficulty.js'
-import {songs,charts,Cursor,section,finaleStart} from './timeline.js'
+import {syncMio} from './ultimate.js'
+import {beginArrival} from './arrival.js'
+import {balance as cfg,profile,practiceLimits} from './difficulty.js'
+import {songs,eventsFor,Cursor,section,finaleStart} from './timeline.js'
 import {position,cue} from './patterns.js'
 const scene={
  id:'sync',bossAt:Infinity,wave(){},
@@ -17,15 +19,19 @@ const scene={
  }
 }
 export class SyncBattle extends Battle{
- constructor(track,seconds=0,{offset=0,training=false,survival=false,layer='all',power=cfg.startPower,event=()=>{}}={}){
-   super(event,scene)
+ constructor(track,seconds=0,{offset=0,training=false,survival=false,layer='all',power=cfg.startPower,
+   preset='tuned',life=cfg.lives,uses,carry,hero=syncMio,hooks={},event=()=>{}}={}){
+   super(event,scene,carry?.hero??hero,{hooks})
+   this.difficulty=profile(preset)
+   this.chart=eventsFor(track,this.difficulty)
    this.track=track;this.song=songs[track]
    this.training=training;this.offset=offset
-   this.life=cfg.lives;this.bombs=cfg.bombs
+   this.life=carry?.life??Math.max(1,Math.min(practiceLimits.lives,Math.floor(life)))
+   this.bombs=carry?.bombs??Math.max(0,Math.min(practiceLimits.uses,Math.floor(uses??this.hero.ultimate.uses)))
    this.survival=survival;this.layer=layer;this.trace=new Trace()
    this.epoch=0;this.reprises=0;this.defeated=false;this.rest=false
-   this.power=power;this.chargeDamage=0
-   this.level=this.hero.thresholds.filter(n=>n<=power).length
+   this.power=Math.min(this.hero.maximum,Math.max(0,Math.floor(carry?.power??power)));this.chargeDamage=carry?.chargeDamage??0
+   this.level=this.hero.thresholds.filter(n=>n<=this.power).length
    this.part=-1;this.breaks=0;this.broken=false;this.charge=this.aimAt=-50
    this.pluck=this.snap=this.bass=this.dropAt=this.lastKick=this.lastGlint=this.lastStrong=this.warn=this.breakAt=-50
    this.tick=-1;this.bar=-1;this.barAt=this.beatAt=-50
@@ -38,7 +44,7 @@ export class SyncBattle extends Battle{
    // Rebuild the recent pattern without awarding HP damage, score or items.
    this.time=Math.max(0,Math.floor((seconds+offset-12)*60))
    if(track==='boss')this.enemies.push({kind:2,r:38,x:280,y:140,age:130,flash:0})
-   this.cursor=new Cursor(charts[track],this.clock)
+   this.cursor=new Cursor(this.chart,this.clock)
    this.warming=true
    this.enter(section(this.song,this.clock))
    this.advance(seconds,{})
@@ -46,7 +52,12 @@ export class SyncBattle extends Battle{
    this.trace.peak=this.bullets.n
    this.player.inv=seconds>0?cfg.seekProtection:0
    this.player.cd=0;this.shots.n=0;this.sparks.n=0
-   this.score=this.graze=this.kills=0
+   this.score=carry?.score??0;this.graze=carry?.graze??0;this.kills=carry?.kills??0
+   if(carry){
+     Object.assign(this.player,carry.player)
+     this.options=carry.options.map(o=>({...o}))
+     this.player.inv=60
+   }
  }
  get clock(){return this.time/60}
  get boss(){return this.track==='boss'?this.enemies[0]:null}
@@ -73,7 +84,7 @@ export class SyncBattle extends Battle{
      }
      super.step(input)
      if(this.defeated)this.shots.n=0
-     if(!this.life){this.over=true;this.won=false}
+     if(!this.life){this.over=true;this.won=false;this.endUltimate()}
    }
  }
  // Only called at the actual end of a decoded source. Finish the original
@@ -83,11 +94,13 @@ export class SyncBattle extends Battle{
    if(this.boss&&!this.survival&&!this.defeated){
      this.reprises++
      this.epoch+=this.song.duration-finaleStart
-     this.cursor=new Cursor(charts.boss,finaleStart)
+     this.cursor=new Cursor(this.chart,finaleStart)
      this.resolving=false;this.rest=false;this.warn=-50
      return finaleStart
    }
    this.over=this.won=true
+   this.endUltimate()
+   if(this.track==='stage'){beginArrival(this);return}
    this.score+=this.life*2000+this.bombs*500
    this.shots.n=this.bullets.n=0
  }
@@ -102,7 +115,7 @@ export class SyncBattle extends Battle{
    }
  }
  hurt(e,n){
-   if(this.warming||e.dead||this.over||this.defeated)return
+   if(!this.life||this.warming||e.dead||this.over||this.defeated)return
    if(!this.broken)this.gain(Math.min(e.hp,n))
    if(e.kind!==2){
      e.hp-=n;e.flash=3;this.score+=n*10
@@ -119,33 +132,41 @@ export class SyncBattle extends Battle{
      this.gain(0,cfg.breakPower)
      if(this.breaks%cfg.breakEvery===0)this.bombs++
      if(this.part===6){
-       this.defeated=true;this.clear()
+       this.defeated=true;this.endUltimate();this.clear()
        this.player.inv=2
      }
    }
  }
+ endUltimate(){
+   const cast=this.effects.ultimate
+   if(cast)this.hero.ultimate.end?.(this,cast)
+   this.effects.ultimate=null
+ }
+ get guarded(){
+   return this.effects.ultimate&&this.hero.ultimate.guard?.(this.effects.ultimate)
+ }
  activate(slot){return !this.defeated&&super.activate(slot)}
  hit(){
-   if(this.defeated)return
+   if(this.defeated||this.over||this.guarded)return
    if(this.training){this.player.inv=35;return}
    super.hit()
  }
- fire(source,angle,speed,color,curve=0,turn=0){
+ fire(source,angle,speed,color,curve=0,turn=0,reverse=0){
    const pool=this.bullets
    if(pool.n===pool.items.length)return
    this.emit(source,angle,speed,color,turn)
    const b=pool.items[pool.n-1]
    if(!this.warming)this.trace.shot()
    b.turnAt=0
-   b.radius=color===5?cfg.sub.radius:color===4?3:4
-   b.curve=curve
+   b.radius=color===5?(this.boss?this.difficulty.subRadius:cfg.sub.radius):color===4?3:4
+   b.curve=curve;b.reverse=reverse
  }
  incoming(){
    const p=this.player,pool=this.bullets
    for(let i=pool.n-1;i>=0;i--){
      const b=pool.items[i]
      b.age++
-     let da=b.age<122?b.curve:0
+     let da=b.age<122?(b.reverse&&b.age>65?b.reverse:b.curve):0
      if(b.turnAt&&b.age===b.turnAt)da+=b.turn
      if(da){
        const c=Math.cos(da),s=Math.sin(da),x=b.vx,y=b.vy
@@ -155,7 +176,7 @@ export class SyncBattle extends Battle{
      const d=distance(b.x-p.x+p.dx,b.y-p.y+p.dy,b.vx-p.dx,b.vy-p.dy)
      b.x+=b.vx;b.y+=b.vy
      if(b.x<-32||b.x>592||b.y<-32||b.y>832||b.age>=465){pool.drop(i);continue}
-     if(p.inv||b.age<=cfg.harmlessFrames)continue
+     if(p.inv||this.guarded||b.age<=cfg.harmlessFrames)continue
      if(d<=(b.radius+this.hero.radius)**2){this.hit();return}
      if(!b.grazed&&d<(this.hero.graze+b.radius-4)**2){
        b.grazed=true;this.graze++;this.score+=this.hero.grazePoints

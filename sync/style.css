@@ -94,3 +94,15 @@ aside h3{margin:.16em 0 .25em}
 #editor~#sound{margin:.65em 0}
 
 #inspector>div{white-space:pre-line}
+
+#skillTime{font-size:.88em;line-height:1.85;color:#ffb7cf}
+#skillTime:not(:empty){border-bottom:1px solid #ff97bc70}
+#skip{background:#853041}
+#bombs,#life{letter-spacing:0;font-size:1.18em}
+.practice{display:flex;gap:.6em;justify-content:space-between;font-size:.9em}
+.practice input{width:4.1em;background:#081423;border:1px solid var(--line);padding:.28em}
+details{color:var(--gold);font-size:.85em;padding:.6em 0}
+summary{cursor:pointer}
+details input{max-width:18em}
+#panel:has(#editor:not([hidden])){font-size:clamp(12px,1.78vh,19px);padding:1.15em 1.9em}
+#panel:has(#editor:not([hidden])) .row{margin:.36em 0}

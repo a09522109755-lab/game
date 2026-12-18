@@ -213,7 +213,7 @@ test('trace samples real dispatch time and a rolling second, not ideal chart tim
  g.advance(24.57)
  const e=g.trace.attack
  assert.equal(e.scheduled,24.495);assert.equal(e.actual,24.57)
- assert.equal(e.n,16);assert.equal(g.trace.rate,16);assert.equal(g.trace.peak,16)
+ assert.equal(e.n,18);assert.equal(g.trace.rate,18);assert.equal(g.trace.peak,18)
  g.advance(25.56);assert.equal(g.trace.rate,0)
  assert.ok(g.bullets.n>0)
 })
@@ -253,4 +253,146 @@ test('a fixed level comparison shows earned Power suppressing later fire',()=>{
  assert.ok(normal.level>locked.level&&normal.breaks>locked.breaks)
  assert.ok(normal.suite<locked.suite)
  console.log({normal,locked})
+})
+test('stage snapshots the full run, locks combat, and hands off once through the hook',async()=>{
+ const {leaveArrival}=await import('./arrival.js')
+ let release
+ const g=new SyncBattle('stage',59.75,{life:4,uses:3,power:205,hooks:{beforeBoss:(run,next)=>{release=next}}})
+ g.score=2020;g.kills=23;g.graze=61;g.chargeDamage=7
+ g.advance(59.9,{right:true,shift:true})
+ assert.ok(g.bomb());g.advance(g.song.duration,{right:true,shift:true})
+ g.fire({x:50,y:160},1,2,2)
+ const {x,y}=g.player
+ g.complete()
+ assert.equal(g.effects.ultimate,null);assert.ok(g.arrival.lights.length)
+ assert.equal(g.bullets.n,0);assert.equal(g.enemies.length,0)
+ assert.equal(g.bomb(),false);g.hit()
+ assert.equal(g.life,4);assert.equal(g.bombs,2)
+ let boss,count=0
+ const next=carry=>{boss=new SyncBattle('boss',0,{carry});count++}
+ leaveArrival(g,next);leaveArrival(g,next)
+ assert.equal(count,0);release();g.arrival.resume()
+ leaveArrival(g,next)
+ assert.equal(count,1)
+ for(const key of ['life','bombs','power','chargeDamage','score','graze','kills','level'])
+   assert.equal(boss[key],g[key],key)
+ assert.equal(boss.player.x,x);assert.equal(boss.player.y,y)
+ assert.equal(boss.effects.ultimate,null)
+ assert.equal(boss.boss.r,38)
+ assert.equal(boss.trace.total,0)
+ boss.advance(1.8)
+ assert.equal(boss.trace.total,0)
+ boss.advance(1.85)
+ assert.equal(boss.trace.total,10)
+})
+test('X consumes once, blocks repeats, freezes without audio and expires cleanly',()=>{
+ const g=new SyncBattle('boss'),u=g.hero.ultimate
+ g.fire({x:280,y:250},1,2,1)
+ assert.equal(g.bomb(),true);assert.equal(g.bullets.n,0)
+ const cast=g.effects.ultimate
+ assert.equal(g.bomb(),false);assert.equal(g.bombs,3)
+ g.advance(.7)
+ assert.equal(cast.age,42)
+ assert.equal(cast.remaining,300)
+ g.advance(.7)
+ assert.equal(cast.remaining,300)
+ g.advance(2.7)
+ assert.equal(cast.remaining,180)
+ assert.equal(g.bomb(),false)
+ g.advance(5.7)
+ assert.equal(g.effects.ultimate,null);assert.equal(cast.petals.n,0)
+ assert.equal(g.hero.damage,1);assert.equal(g.hero.ultimate,u)
+ assert.equal(g.bomb(),true)
+ g.endUltimate();assert.equal(g.effects.ultimate,null)
+})
+test('interception turns real enemy bullets into tracking damage up to the limit',()=>{
+ const g=new SyncBattle('boss'),u=g.hero.ultimate
+ g.hero.fire=()=>{}
+ g.bomb();g.advance(.8)
+ const e=g.boss,before=e.hp
+ for(let j=0;j<u.limit+2;j++)g.fire({x:280,y:608},1,0,0)
+ g.advance(.82)
+ assert.equal(g.effects.ultimate.absorbed,u.limit)
+ assert.equal(g.effects.ultimate.petals.n,u.limit)
+ assert.equal(g.bullets.n,2)
+ g.advance(2)
+ assert.equal(before-e.hp,u.limit*u.damage)
+ assert.equal(g.effects.ultimate.petals.n,0)
+ g.fire(g.player,1,0,0);g.advance(2.4)
+ assert.equal(g.life,6)
+ assert.ok(g.effects.ultimate)
+})
+test('death and victory remove active effects; depleted practice loadout cannot cast',()=>{
+ const none=new SyncBattle('boss',0,{uses:0,life:3,power:315})
+ assert.equal(none.bomb(),false);assert.equal(none.level,5)
+ const g=new SyncBattle('boss',0,{life:1})
+ g.bomb();g.advance(1)
+ g.hit();g.advance(1.1)
+ assert.equal(g.effects.ultimate,null);assert.ok(g.over&&!g.won)
+ const end=new SyncBattle('boss',182.5)
+ end.bomb();end.hurt(end.boss,10000)
+ assert.equal(end.effects.ultimate,null)
+ const fresh=new SyncBattle('boss',125)
+ assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,4)
+})
+test('three profiles use identical cue times and preserve the original 3.2 baseline',()=>{
+ const totals=[]
+ for(const preset of ['original','tuned','hard']){
+   const g=new SyncBattle('boss',0,{preset,training:true})
+   g.hero.fire=()=>{}
+   const hits=g.chart.filter(e=>e.role==='primary')
+   assert.deepEqual(hits,charts.boss.filter(e=>e.role==='primary'))
+   let suite=0
+   for(let i=1;i<=11377;i++){
+     const prev=g.trace.total
+     g.advance(i/60)
+     if(g.part===4)suite+=g.trace.total-prev
+   }
+   totals.push([g.trace.total,g.trace.peak,suite])
+ }
+ assert.deepEqual(totals[0],[1422,196,579])
+ for(let i=1;i<3;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
+ console.log('profiles [total,peak,suite]',totals)
+})
+test('one continuous run from the grove to the finale settles rewards once',()=>{
+ const stage=new SyncBattle('stage')
+ function play(g){
+   for(let i=0;i<g.song.duration*60&&!g.over;i+=6)
+     g.advance(Math.min(g.song.duration,(i+6)/60),choose(g))
+   assert.ok(g.life>0)
+ }
+ play(stage)
+ const points=stage.score
+ stage.complete()
+ assert.equal(stage.score,points)
+ const boss=new SyncBattle('boss',0,{carry:stage.arrival.carry})
+ assert.equal(boss.life,stage.life)
+ assert.equal(boss.power,stage.power)
+ play(boss)
+ const score=boss.score
+ boss.complete();boss.complete()
+ assert.ok(boss.won&&boss.defeated)
+ assert.equal(boss.score,score+boss.life*2000+boss.bombs*500)
+ console.log('continuous',{startPower:stage.power,life:boss.life,graze:boss.graze,breaks:boss.breaks,score:boss.score})
+})
+test('late rings pressure stationary lanes without making a no-X escape impossible',()=>{
+ const contacts=[]
+ for(const preset of ['original','tuned','hard']){
+   let sum=0
+   for(const x of [180,230,280,330,380]){
+     const g=new SyncBattle('boss',0,{preset,training:true})
+     g.hero.fire=()=>{}
+     g.player.x=x
+     const hit=g.hit.bind(g)
+     g.hit=()=>{sum++;hit()}
+     g.advance(g.song.duration)
+   }
+   contacts.push(sum)
+   const g=new SyncBattle('boss',0,{preset})
+   for(let frame=0;frame<g.song.duration*60;frame+=6)
+     g.advance(Math.min(g.song.duration,(frame+6)/60),choose(g))
+   assert.ok(g.life>0&&g.defeated)
+ }
+ console.log('stationary hits across five positions',contacts)
+ assert.ok(contacts[1]>contacts[0])
 })

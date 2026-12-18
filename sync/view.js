@@ -1,14 +1,16 @@
 import {resonance,telegraph} from './resonance.js'
 import {balance} from './difficulty.js'
 import {createViews} from '../src/characters/views.js'
-import mask from '../assets/spirit2.png'
+import {bossSprite,ready as artReady} from './boss-art.js'
+import {ultimateView,ready as heroReady} from './ultimate-view.js'
+import {drawArrival} from './arrival-view.js'
 import lantern from '../assets/unit2.png'
 import grove from './bamboo.webp'
 
 const W=560,H=800,tau=2*Math.PI
 const load=url=>{const im=new Image();im.src=url;return im}
-const bg=load(grove),boss=load(mask),lamp=load(lantern)
-export const ready=Promise.all([bg,boss,lamp].map(im=>im.decode()))
+const bg=load(grove),lamp=load(lantern)
+export const ready=Promise.all([artReady,heroReady,bg.decode(),lamp.decode()])
 function stamp(w,h,draw){
  const out=document.createElement('canvas')
  out.width=w;out.height=h
@@ -71,7 +73,7 @@ function ghostWarning(c,b){
 }
 let image
 export function draw(c,g){
- const view=views.get(g.hero.assets),p=g.player,t=g.clock
+ const view=views.get(g.hero.assets),p=g.player,t=g.clock+(g.arrival?.elapsed||0)
  if(!image&&bg.naturalWidth)image=stamp(560,824,z=>z.drawImage(bg,-280,-412,560,824))
  const pulse=Math.max(0,1-(t-g.lastKick)*3.8)**2
  const beat=Math.max(0,1-(t-g.lastStrong)*3.5)
@@ -91,6 +93,9 @@ export function draw(c,g){
    c.fillRect(x,y,2,j%3?2:5)
  }
  c.globalAlpha=1
+ if(g.arrival){
+   view.body(c,g);drawArrival(c,g,balls,text);c.restore();return
+ }
  if(g.boss){
    if(!g.broken)seal(c,g.boss,t,pulse)
    for(const x of [73,487]){
@@ -102,7 +107,8 @@ export function draw(c,g){
  resonance(c,g);telegraph(c,g,circle)
  view.projectiles(c,g)
  for(const e of g.enemies){
-   const im=e.kind===2?boss:lamp,w=e.kind===2?104+beat*5:54
+   if(e.kind===2){bossSprite(c,g,e,t);continue}
+   const im=lamp,w=54
    if(g.defeated)c.globalAlpha=Math.max(0,1-(t-g.breakAt)*1.6)
    sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2))
    c.globalAlpha=1
@@ -113,7 +119,7 @@ export function draw(c,g){
    const b=g.sparks.items[i];c.globalAlpha=1-b.age/24;c.fillStyle=colors[b.c];c.fillRect(b.x,b.y,2,4)
  }
  c.globalAlpha=1
- view.effects(c,g)
+ ultimateView(c,g,text)
  c.globalAlpha=1
  for(let i=0;i<g.bullets.n;i++){
    const b=g.bullets.items[i],im=balls[b.c]
@@ -135,7 +141,7 @@ export function draw(c,g){
    c.fillStyle='#50354b';c.fillRect(14,34,532,5)
    c.fillStyle=g.broken?'#8ee8c7':'#ff7890';c.fillRect(14,34,532*e.hp/e.max,5)
    text(c,'▲',e.x,797,12,'#ffc582')
- }else text(c,'試射演練　・　擊破 '+g.kills,546,25,16,'#9fefdc','right')
+ }else text(c,'竹林道中　・　擊破 '+g.kills,546,25,16,'#9fefdc','right')
  if(g.defeated){
    text(c,'終 式 擊 破',280,232,31,'#ffda90')
    text(c,'✦　樂 章 落 幕　✦',280,273,17)
@@ -144,10 +150,10 @@ export function draw(c,g){
    text(c,'終 曲 將 至　 ◆　'+Math.ceil(182.15-t),280,347,24,'#ffd5a6')
  }else if(t-g.breakAt<1.25&&g.broken){
    c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
-   text(c,'擊 破　+ 6,000'+(g.breaks%2===0?'　◆ 炸彈 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
+   text(c,'擊 破　+ 6,000'+(g.breaks%2===0?'　◆ 必殺 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
  }else if(g.upgrade>0){
    text(c,'火 力 提 升　Lv. '+g.level,280,240,20,'#92ffde')
- }else if(t-start[0]<1.55){
+ }else if(t-start[0]<1.55&&!g.effects.ultimate){
    c.globalAlpha=Math.min(1,(1.55-t+start[0])*3)
    text(c,start[1],280,270,27)
  }

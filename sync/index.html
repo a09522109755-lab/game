@@ -12,11 +12,11 @@
   <div class="line">第 貳 關　／　音 律 試 作</div>
   <h2>迷霧竹林</h2>
   <div class="note">命中累積火力，破防讓攻勢減弱。<br>終曲必須擊破最後一條血量，未擊破則重奏。</div>
-  <button class="choice primary" id="boss"><span>挑戰 Boss<small>Ritual of the In Scale</small></span><i>›</i></button>
-  <button class="choice" id="stage"><span>一般戰試射 → Boss<small>In-Scale Tsugaru　・　60 秒後接戰</small></span><i>›</i></button>
+  <button class="choice primary" id="stage"><span>連續挑戰　道中 → Boss<small>In-Scale Tsugaru　・　竹林道中與登場演出</small></span><i>›</i></button>
+  <button class="choice" id="boss"><span>Boss 練習<small>Ritual of the In Scale</small></span><i>›</i></button>
   <button class="choice" id="lab"><span>音樂時間軸<small>跳段練習　／　單層試聽　／　延遲校正</small></span><i>›</i></button>
-  <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 炸彈　 ·　Esc 暫停</div>
-  <div class="version">3.2　✦　戰鬥原型　／　沿用測試角色</div>
+  <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 千櫻結界　 ·　Esc 暫停</div>
+  <div class="version">3.3　✦　三味線付喪神　／　暫以樂器代演</div>
  </section>
 </main>
 <main id="game" hidden>
@@ -30,11 +30,12 @@
   <div id="beats"><b></b><b></b><b></b><b></b></div>
   <div id="bar"></div>
   <div id="signal"></div>
+  <div id="skillTime"></div>
   <div id="live">
   <div class="stats">
    <label>分數</label><strong id="score"></strong>
    <label>生命</label><strong id="life"></strong>
-   <label>炸彈</label><strong id="bombs"></strong>
+   <label>必殺技　X</label><strong id="bombs"></strong>
    <div><label>擦彈</label><strong id="graze"></strong></div>
    <div><label>擊破</label><strong id="breaks"></strong></div>
   </div>
@@ -48,11 +49,12 @@
     <div id="events"></div>
     <div id="latest"></div><div id="debugLife"></div>
   </div>
+  <button id="skip" hidden>略過登場　Enter</button>
   <button id="pause">Ⅱ　暫停　Esc</button>
   <div class="buttons"><button id="developer">時間軸 T</button><button id="toggle">除錯 F2</button></div>
  </aside>
 </main>
-<dialog id="panel"><div class="line">月 影 千 花　／　試 作 3.2</div>
+<dialog id="panel"><div class="line">月 影 千 花　／　試 作 3.3</div>
  <h3 id="heading"></h3>
  <div id="report"></div>
  <section id="editor">
@@ -63,6 +65,13 @@
   <div class="row"><label for="offset">延遲校正</label><input id="offset" type="range" min="-300" max="300" step="5"><output id="delta"></output></div>
   <p>畫面比聲音慢時調高，太早則調低。跳段將重設本局，並重建當下的彈幕。</p>
   <div class="row"><label for="layer">事件層</label><select id="layer"></select></div>
+  <div class="row"><label for="preset">難度測試</label><select id="preset"></select></div>
+  <div class="practice">
+   <label>生命 <input id="lives" type="number" min="1" max="9" value="7"></label>
+   <label>必殺 <input id="uses" type="number" min="0" max="9" value="4"></label>
+   <label>Power <input id="initial" type="number" min="0" max="315" value="20"></label>
+  </div>
+  <details><summary>本機立繪預覽</summary><label>三味線付喪神 <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg"></label><p id="artState">僅在此頁使用，不會上傳。未載入時以三味線代表目標。</p></details>
   <div class="checks"><label><input id="training" type="checkbox"> 無傷練習</label>
   <label><input id="survival" type="checkbox"> 生存比較</label>
   <label><input id="debug" type="checkbox"> 除錯 F2</label></div>

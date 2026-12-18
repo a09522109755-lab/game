@@ -1,6 +1,6 @@
 // All offsets are seconds from decoded sample zero. The first bars breathe a little.
 import accents from './accents.json' with {type:'json'}
-import {balance} from './difficulty.js'
+import {balance,presets} from './difficulty.js'
 import {score} from './score.js'
 export const finaleStart=182.15
 export const songs={
@@ -26,7 +26,7 @@ export function section(song,time){
 }
 export const layers={all:'完整編排',kick:'Kick・環',snare:'Snare・扇',sub:'Sub・大玉',hat:'Hi-hat・光點',melody:'三味線・曲線',bpm:'BPM・測試彈'}
 export const priority={transition:0,primary:1,secondary:2,visual:3}
-export function chartFor(id){
+export function chartFor(id,preset=presets.tuned){
  const song=songs[id],sheet=score[id],events=[]
  const push=(at,type,i=0,role='visual',layer='bpm')=>events.push({at,type,i,role,layer})
  const transition=(at,type,i)=>push(at,type,i,'transition','all')
@@ -66,14 +66,16 @@ export function chartFor(id){
  }
  if(id==='boss'){
    transition(179.31,'warning')
-   // One scored drop with a fixed eight-row train. No half-beat emitter.
-   for(let row=0;row<balance.finale.rows;row++)
-     push(finaleStart+row*balance.finale.interval,'cascade',row,'secondary','drop')
+   // One scored drop with a preset-specific train. No half-beat emitter.
+   for(let row=0;row<preset.finale.rows;row++)
+     push(finaleStart+row*preset.finale.interval,'cascade',row,'secondary','drop')
  }
  transition(id==='boss'?187.98:59.15,'resolve')
  return events.sort((a,b)=>a.at-b.at||priority[a.role]-priority[b.role])
 }
-export const charts={stage:chartFor('stage'),boss:chartFor('boss')}
+const bossCharts=new Map(Object.values(presets).map(p=>[p,chartFor('boss',p)]))
+export const charts={stage:chartFor('stage'),boss:bossCharts.get(presets.tuned)}
+export const eventsFor=(track,preset)=>track==='boss'?bossCharts.get(preset):charts.stage
 // Cursor advances once per cue. Never poll for equality with a frame timestamp.
 export class Cursor{
  constructor(list,start=0){
