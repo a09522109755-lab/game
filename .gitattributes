@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.woff binary
+*.ogg binary
+*.mp3 binary
+# Generated single-file games contain inline binary assets. Preserve exact bytes.
+dist/*.html binary
+
+# The upstream license is included verbatim in the first game build.
+assets/Phaser-LICENSE.md -text

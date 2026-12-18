@@ -1,1 +1,104 @@
-# game
+# 月影千花 ｜ Tsukikage Senka
+
+以 Phaser 3、Canvas 和 Web Audio 製作的和風縱向彈幕射擊遊戲。玩家操控巫女花守澪，平時自動散射，按住 Shift 可低速移動並集中火力。
+
+## 目前進度
+
+| 版本 | 試玩入口 | 已完成的內容 |
+| --- | --- | --- |
+| 第一關「黃昏神社」v0.3.1 | [dist/index.html](dist/index.html) | 17 組敵人編隊、五級局內火力、擦彈、炸彈、狐嫁四式、真身解放演出與結算存檔 |
+| 第三階段 3.1「迷霧竹林」 | [dist/sync.html](dist/sync.html) | 第二關獨立戰鬥原型。一般戰試射後接 Boss，亦可直接挑戰七段音樂同步彈幕。支援跳段、延遲校正及無傷練習 |
+
+兩個入口可分開遊玩。第二關採測試角色，完整關卡、正式角色與故事仍在規劃中。多角色選擇、永久升級商店與後續關卡尚未開放。
+
+## 直接試玩
+
+下載儲存庫的 ZIP 並解壓縮，以桌面版 Chrome 或 Edge 開啟上表中的任一 HTML。兩個檔案都已內嵌圖片、音樂和程式。若在 GitHub 只下載單一檔案，請使用檔案頁面的 **Download raw file**。根目錄的 `index.html` 和 `sync/index.html` 是建置模板。
+
+## 從原始碼啟動
+
+建議使用 Node.js 22.12 以上及 npm。`npm start` 使用 Python 3 的 `python` 指令提供本機靜態服務。
+
+```sh
+git clone https://github.com/a09522109755-lab/game.git
+cd game
+npm ci
+npm run build:all
+npm start
+```
+
+- 第一關開啟 [http://localhost:3000/](http://localhost:3000/)
+- 第二關開啟 [http://localhost:3000/sync.html](http://localhost:3000/sync.html)
+
+若系統只提供 `python3`，可用 `python3 -m http.server 3000 -d dist` 取代最後一步。修改原始碼後請重新建置，再重新整理網頁。只改單一版本時可分別執行 `npm run build` 或 `npm run build:sync`。
+
+## 專案結構
+
+| 路徑 | 用途 |
+| --- | --- |
+| `src/` | 第一關主程式、戰鬥模擬、碰撞、彈幕、音訊、存檔與演出 |
+| `src/characters/` | 可操控角色定義、射擊方式及繪製模組 |
+| `assets/` | 第一關與共用的精靈、立繪、背景、字型、Ogg 配樂及授權文件 |
+| `Shiromuku.png`、`Yugiri-Moonlight.png` | 狐嫁與夕霧的高解析度立繪原圖 |
+| `music/` | 第一關的樂譜及離線編曲、渲染工具 |
+| `sync/` | 第二關獨立入口、曲目時間軸、音訊時鐘、戰鬥、測試與竹林背景 |
+| `sync/audio/` | 一般戰〈In-Scale Tsugaru〉和 Boss 戰〈Ritual of the In Scale〉的 MP3 |
+| `tests/` | 第一關、角色擴充、存檔及平衡測試 |
+| `build.js`、`sync/build.js` | 用 esbuild 分別建立兩份離線遊戲 |
+| `package.json`、`package-lock.json` | npm 指令、相依套件與鎖定版本 |
+| `dist/` | 可直接開啟的兩份單檔遊戲 |
+
+更多細節見 [架構說明](ARCHITECTURE.md)、[第一關平衡紀錄](BALANCE.md) 和 [第二關音樂同步與測試指南](sync/README.md)。
+
+## 操作
+
+| 按鍵 | 功能 |
+| --- | --- |
+| 方向鍵或 WASD | 移動 |
+| Shift | 低速集中射擊並顯示受擊判定點 |
+| X | 炸彈清除敵彈 |
+| Esc | 暫停或繼續 |
+| T | 第二關開啟時間軸，選段或輸入秒數 |
+| Z 或 Enter | 第一關選單確認 |
+
+## 第二關試玩
+
+一般戰約 60 秒，Boss 主題約 3 分 10 秒。每段血條提前擊破會降低追加攻擊壓力並獲得獎勵，主要攻擊會隨音樂繼續。每兩次擊破補一枚炸彈。這個原型固定使用 Lv.3 火力，分開儲存音量與校正設定，不更動第一關存檔。
+
+## 第一關玩法與存檔
+
+在日落前，神社的石燈籠接連飛離參道。巫女花守澪得追上一位戴著狐面、身穿白無垢的新娘，找出黃昏停滯的原因。
+
+擊破敵人後，靠近「P」即可吸收 5、10 或 20 點 Power。前三式各擊破一次也會掉落一枚 20 點的金色「P」。掉落物會慢慢向你靠攏，但超出畫面就會消失。火力只在本局有效，受傷不降級，重新開局會歸零。
+
+| 火力 | 所需累計 Power | 每輪發射 | 變化 |
+| --- | --- | --- | --- |
+| Lv. 1 | 0 | 4 | 散射清場，按住 Shift 集中射擊 |
+| Lv. 2 | 20 | 5 | 增加中央金色高速彈 |
+| Lv. 3 | 85 | 7 | 增加兩側外翼攻擊 |
+| Lv. 4 | 180 | 9 | 兩枚浮游砲，散射時瞄準前方最近的敵人 |
+| Lv. 5 | 315 | 11 | 四枚浮游砲，集中時收回身旁 |
+
+開場有五點生命、三枚炸彈。擦過敵彈一次得 200 分，每四次擦彈得一枚金幣，每次擊破得兩枚，通關另得 60 枚。死亡或通關時自動結算。從暫停選單放棄或重新挑戰會捨棄本局。避開移動中的敵人，留意戰場底部標記對準 Boss。藍色的延遲轉向環在發射約一秒後折彎。終式中，金色彈列之間有一條左右移動的通道。觀察前方幾列，提早移動。
+
+存檔鍵為 tsukikage.v1，使用瀏覽器 localStorage。預覽網址和本機檔案各自儲存。請避免無痕模式及清除網站資料。試玩版保留七種技能等級和關卡解鎖欄位，尚未開放消費、技能升級及後續關卡。
+
+## 測試
+
+```sh
+npm test
+npm run test:sync
+node tests/balance.js 100
+```
+
+前兩個指令分別執行第一關與角色測試、第二關音樂同步測試。第三個指令以三種路線各模擬 100 局。
+
+執行一般遊戲和 npm 建置時可直接使用現有音檔。若需重做配樂、分析拍點或跑瀏覽器測試，可在 Python 虛擬環境中執行 `python -m pip install -r requirements-dev.txt`。瀏覽器測試另需 Chromium，可執行 `python -m playwright install chromium`，接著執行 `python sync/browser_test.py`。
+
+## 第一關素材與音樂工具
+
+- assets/title.webp 和 shrine.webp 是原創生成插畫，unit0、unit2、unit3 依序為澪、燈籠及狐面，unit1 是舊版 Boss。spirit0 到 spirit2 依序為傘妖、紙鶴及鬼面，狐嫁和真身的立繪分別為 veil.webp 和 yugiri.webp，戰鬥圖為 bride.png 和 unbound.png。試玩版使用像素風單幀透明精靈圖搭配程式動態，後續可沿用同名圖檔替換，或在 render.js 的 sprite 函式改用動畫圖集。標題字型摘自馬善政毛筆楷書，授權見 assets/OFL.txt。
+- 音樂為內嵌的 Ogg Vorbis 立體聲，建議使用支援此格式的最新版 Chromium 或 Firefox。替換 assets 下的 shrine.ogg、rite1.ogg 至 rite3.ogg、unseal.ogg 或 moon.ogg 後執行 npm run build 即可。也可修改 src/music.js 的 tracks 對應到支援跨來源讀取的音樂網址，該曲須連線播放。unseal.ogg 是與面具破裂同步的 5 秒單次音軌，其餘請使用首尾銜接的循環檔。
+- 《風過御神木》為 D 小調 168 BPM，共 20 小節。《狐火點燈》為 E 小調 180 BPM，共 36 小節。原創譜面在 music/score.py。只有要重新編曲時才需 Python、NumPy、SciPy、FFmpeg、libfluidsynth.so.3 和 TimGM6mb.sf2（Tim Brechbill、David Bolton，GPL-2，Debian 套件 timgm6mb-soundfont，音色庫未隨附）。執行 python music/render.py 產生關卡曲與原版狐火主題。執行 python music/wedding.py 產生四式編曲與解放音軌，可用 SOUNDFONT 環境變數指定其他 GM 音色庫。
+
+Phaser 授權見 [Phaser-LICENSE.md](assets/Phaser-LICENSE.md)，標題字型授權見 [OFL.txt](assets/OFL.txt)。

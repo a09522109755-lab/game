@@ -1,0 +1,21 @@
+{
+  "name": "tsukikage-senka",
+  "version": "0.3.1",
+  "description": "",
+  "scripts": {
+    "test": "node tests/game.test.js && node tests/characters.test.js",
+    "build": "node build.js",
+    "start": "python -m http.server 3000 -d dist",
+    "build:sync": "node sync/build.js",
+    "test:sync": "node sync/sync.test.js",
+    "build:all": "npm run build && npm run build:sync"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "phaser": "^3.90.0"
+  }
+}

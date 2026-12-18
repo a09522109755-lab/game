@@ -1,0 +1,239 @@
+import Phaser from 'phaser'
+import {SyncBattle} from './battle.js'
+import {Transport} from './clock.js'
+import {songs,section} from './timeline.js'
+import {draw,ready} from './view.js'
+import stage from './audio/stage.mp3'
+import boss from './audio/boss.mp3'
+
+const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
+let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
+const cache=new Map(),files={stage,boss},settings={music:52,fx:28,offset:0}
+try{
+ const saved=JSON.parse(localStorage.getItem('tsukikage.sync31'))
+ for(const k of Object.keys(settings))if(Number.isFinite(saved?.[k]))settings[k]=saved[k]
+}catch{}
+function apply(){
+ if(audio)transport.output.gain.value=settings.music/100
+ $('vol').textContent=settings.music+'%'
+ $('svol').textContent=settings.fx+'%'
+ $('delta').textContent=(settings.offset>0?'+':'')+settings.offset+' ms'
+}
+for(const k of Object.keys(settings)){
+ $(k).value=settings[k]
+ $(k).oninput=()=>{
+   settings[k]=+$(k).value;apply()
+   try{localStorage.setItem('tsukikage.sync31',JSON.stringify(settings))}catch{}
+ }
+}
+apply()
+for(let i=0;i<36;i++){
+ const el=document.createElement('i')
+ el.style.cssText='left:'+((i*131)%93)+'%;top:'+((i*39)%99)+'%;animation-delay:-'+(i*.63)+'s'
+ $('lights').append(el)
+}
+function unlock(){
+ if(!audio){audio=new AudioContext();transport=new Transport(audio);apply()}
+ return audio.resume()
+}
+async function decode(id){
+ if(!cache.has(id)){
+   const bytes=atob(files[id].split(',')[1])
+   const data=new Uint8Array(bytes.length)
+   for(let i=0;i<bytes.length;i++)data[i]=bytes.charCodeAt(i)
+   cache.set(id,audio.decodeAudioData(data.buffer).catch(e=>{cache.delete(id);throw e}))
+ }
+ return cache.get(id)
+}
+const fxMap={bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
+ upgrade:[660,.32,1320],pop:[270,.14,65],victory:[440,.7,880],shot:[970,.048,420]}
+let lastShot=-1
+function effect(id){
+ const spec=fxMap[id]
+ if(!spec||!settings.fx)return
+ const [hz,d,end]=spec,t=audio.currentTime
+ if(id==='shot'){
+   if(t-lastShot<.14)return
+   lastShot=t
+ }
+ const osc=audio.createOscillator(),vol=audio.createGain()
+ osc.type='triangle';osc.connect(vol);vol.connect(audio.destination)
+ osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(end,t+d)
+ vol.gain.setValueAtTime(0,t);vol.gain.linearRampToValueAtTime(settings.fx*(id==='shot'?.0004:.005),t+.007)
+ vol.gain.exponentialRampToValueAtTime(.00001,t+d)
+ osc.start(t);osc.stop(t+d+.01)
+}
+const pad=n=>String(n).padStart(2,'0')
+const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
+const time=t=>stamp(t)+'.'+pad(Math.floor(t*100+1e-6)%100)
+function modal(mode,heading,report,buttons){
+ state=mode;keys.clear()
+ $('heading').textContent=heading;$('report').textContent=report
+ $('editor').hidden=mode!=='edit'
+ $('sound').hidden=!['edit','paused'].includes(mode)
+ $('actions').replaceChildren()
+ buttons.forEach(([title,fn],i)=>{
+   const b=document.createElement('button')
+   b.textContent=title;b.onclick=fn
+   if(!i)b.className='primary'
+   $('actions').append(b)
+ })
+ if(!panel.open)panel.showModal()
+ $('actions').firstChild?.focus()
+}
+function home(){
+ generation++;transport?.pause();keys.clear();panel.close()
+ $('menu').hidden=false;$('game').hidden=true;state='home';run=null
+}
+async function start(track,at=0,training=false,carry=0){
+ const token=++generation
+ transport?.pause()
+ modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
+ try{
+   await unlock()
+   const [buffer]=await Promise.all([decode(track),ready])
+   if(token!==generation)return
+   at=Math.min(Math.max(0,at),buffer.duration-.12)
+   attempt={track,at,training,carry};roadScore=carry
+   run=new SyncBattle(track,at,{event:effect,offset:settings.offset/1000,training})
+   $('menu').hidden=true;$('game').hidden=false;panel.close()
+   $('track').textContent=run.song.title
+   $('mode').textContent=training?'無 傷 練 習':track==='boss'?'BOSS　／　試 作':'STAGE　02　／　試 射'
+   $('field').querySelector('canvas')?.blur()
+   keys.clear();state='playing';transport.play(buffer,at)
+   hud(at)
+   if(track==='stage')decode('boss').catch(()=>{})
+   if(document.hidden)pause()
+ }catch(err){
+   console.error(err)
+   if(token===generation)modal('error','無法載入樂曲','請使用支援 Web Audio 和 MP3 的瀏覽器，並允許播放音訊。',[['返回',home]])
+ }
+}
+function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry)}
+function resume(){
+ if(!run||run.over)return
+ unlock();panel.close();keys.clear();state='playing';transport.resume()
+}
+function pause(){
+ if(state!=='playing')return
+ transport.pause()
+ modal('paused','暫停',run.song.title+'　'+time(transport.position),
+   [['繼續遊戲',resume],['重新挑戰',retry],['時間軸',editor],['返回標題',home]])
+}
+function finish(){
+ transport.pause()
+ if(run.won&&run.track==='stage'){
+   start('boss',0,run.training,run.score)
+   return
+ }
+ effect(run.won?'victory':'hit')
+ const title=run.won?'終曲落幕':'挑戰失敗'
+ const prefix=run.training?'無傷練習　':attempt.at?'跳段測試　':''
+ const result=prefix+time(transport.position)+'　／　'+stamp(run.song.duration)+
+   '\n本局分數　'+(run.score+roadScore)+'　　擦彈　'+run.graze+
+   (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*6000:'\n擊破燈籠　'+run.kills)+
+   (roadScore?'\n含一般戰試射分數　'+roadScore:'')
+ modal('result',title,result,[['重新挑戰',retry],['時間軸',editor],['從頭挑戰 Boss',()=>start('boss')],['返回標題',home]])
+}
+function updateSeek(t){
+ const song=songs[$('which').value]
+ t=Math.max(0,Math.min(song.duration-.15,t||0))
+ $('seek').value=t
+ if(document.activeElement!==$('seconds'))$('seconds').value=t.toFixed(3)
+ $('target').textContent=time(t)
+ Array.from($('parts').children).forEach((b,i)=>b.classList.toggle('on',i===section(song,t)))
+}
+function chooseTrack(t){
+ const song=songs[$('which').value]
+ $('parts').replaceChildren()
+ $('seconds').max=$('seek').max=(song.duration-.15).toFixed(2)
+ for(const [at,title] of song.parts){
+   const b=document.createElement('button')
+   b.textContent=stamp(Math.round(at))+'　'+title;b.onclick=()=>updateSeek(at)
+   $('parts').append(b)
+ }
+ updateSeek(t)
+}
+function editor(){
+ prior=state
+ if(state==='playing')transport.pause()
+ modal('edit','音樂時間軸','',[
+   ['跳至此處試玩',()=>start($('which').value,+$('seek').value,$('training').checked)],
+   ['返回',cancelEdit]])
+ $('which').value=run?.track||'boss'
+ $('training').checked=run?.training||false
+ chooseTrack(run?transport.position:0)
+}
+function cancelEdit(){
+ if(prior==='result')finish()
+ else if(run){
+   run.offset=settings.offset/1000
+   if(prior==='playing')resume()
+   else{state='playing';pause()}
+ }else home()
+}
+$('which').onchange=()=>chooseTrack(0)
+$('seconds').oninput=e=>updateSeek(+e.target.value)
+$('seconds').onchange=e=>e.target.value=(+$('seek').value).toFixed(3)
+$('seek').oninput=e=>updateSeek(+e.target.value)
+$('boss').onclick=()=>start('boss')
+$('stage').onclick=()=>start('stage')
+$('pause').onclick=pause;$('lab').onclick=$('developer').onclick=editor
+panel.oncancel=e=>{e.preventDefault();escape()}
+function escape(){
+ if(state==='edit')cancelEdit()
+ else if(state==='paused')resume()
+ else if(state==='playing')pause()
+ else if(state!=='home')home()
+}
+window.addEventListener('keydown',e=>{
+ const code=e.code
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(code==='Escape'){e.preventDefault();if(!e.repeat)escape();return}
+ if(code==='KeyT'&&['playing','home','paused'].includes(state)){
+   e.preventDefault();if(!e.repeat)editor();return
+ }
+ if(state==='home'&&['Enter','KeyZ'].includes(code)&&document.activeElement.tagName!=='BUTTON'){
+   e.preventDefault();if(!e.repeat)start('boss');return
+ }
+ if(state!=='playing')return
+ if(code.startsWith('Arrow')||['Space','Enter','Tab','KeyX'].includes(code))e.preventDefault()
+ keys.add(code)
+ if(code==='KeyX'&&!e.repeat)run.bomb()
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',pause)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+const held=(a,b)=>keys.has(a)||keys.has(b)
+function input(){
+ return {left:held('KeyA','ArrowLeft'),right:held('KeyD','ArrowRight'),up:held('KeyW','ArrowUp'),
+   down:held('KeyS','ArrowDown'),shift:held('ShiftLeft','ShiftRight')}
+}
+const put=(id,value)=>{const item=$(id);if(item.textContent!==String(value))item.textContent=value}
+const beatEls=Array.from($('beats').children)
+function hud(t){
+ put('timer',time(t)+' / '+stamp(run.song.duration))
+ $('progress').style.width=(100*t/run.song.duration)+'%'
+ beatEls.forEach((el,j)=>el.classList.toggle('on',Math.floor(run.tick/2)%4===j))
+ put('bar',run.song.bpm+' BPM  ·  '+(run.bar<0?'序':('第 '+(run.bar+1)+' 小節')))
+ put('score',String(run.score+roadScore).padStart(9,'0'))
+ put('life','♥'.repeat(run.life));put('bombs','◆'.repeat(run.bombs)||'—')
+ put('graze',run.graze);put('breaks',run.boss?run.breaks+'/7':run.kills)
+ put('focus','Lv. 3　・　'+run.hero.modes[+run.player.focus])
+}
+class Rhythm extends Phaser.Scene{
+ create(){
+   this.game.events.on('postrender',()=>{if(run)draw(this.game.context,run)})
+ }
+ update(){
+   if(state!=='playing')return
+   if(audio.state!=='running'){pause();return}
+   const t=transport.position
+   run.advance(t,input())
+   if(t>=transport.buffer.duration-.0001)run.complete()
+   hud(t)
+   if(run.over)finish()
+ }
+}
+new Phaser.Game({type:Phaser.CANVAS,width:560,height:800,parent:'field',scene:Rhythm,banner:false,
+ input:{keyboard:false,mouse:false,touch:false},audio:{noAudio:true},render:{clearBeforeRender:false},fps:{target:60,smoothStep:false}})

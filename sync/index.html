@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月影千花 ｜ 迷霧竹林・音律試作</title>
+<link rel="icon" href="data:,"><style>/*STYLE*/</style></head>
+<body>
+<main id="menu">
+ <div class="scene"><div id="lights"></div>
+  <div class="logotype"><h1>月影千花</h1><div>TSUKIKAGE　✦　SENKA</div></div>
+ </div>
+ <section class="options">
+  <div class="line">第 貳 關　／　音 律 試 作</div>
+  <h2>迷霧竹林</h2>
+  <div class="note">循著鼓點閃避彈幕，撐過最後一拍。<br>擊破每段血條可減少追擊，每兩次補充一枚炸彈。</div>
+  <button class="choice primary" id="boss"><span>挑戰 Boss<small>Ritual of the In Scale</small></span><i>›</i></button>
+  <button class="choice" id="stage"><span>一般戰試射 → Boss<small>In-Scale Tsugaru　・　60 秒後接戰</small></span><i>›</i></button>
+  <button class="choice" id="lab"><span>音樂時間軸<small>開發者測試　／　跳段與延遲校正</small></span><i>›</i></button>
+  <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 炸彈　 ·　Esc 暫停</div>
+  <div class="version">3.1　✦　戰鬥原型　／　沿用測試角色</div>
+ </section>
+</main>
+<main id="game" hidden>
+ <div id="field"></div>
+ <aside>
+  <div class="line" id="mode">STAGE 02</div>
+  <h3>迷霧竹林</h3>
+  <div id="track"></div>
+  <div id="timer"></div>
+  <div class="meter"><div id="progress"></div></div>
+  <div id="beats"><b></b><b></b><b></b><b></b></div>
+  <div id="bar"></div>
+  <div class="stats">
+   <label>分數</label><strong id="score"></strong>
+   <label>生命</label><strong id="life"></strong>
+   <label>炸彈</label><strong id="bombs"></strong>
+   <div><label>擦彈</label><strong id="graze"></strong></div>
+   <div><label>擊破</label><strong id="breaks"></strong></div>
+  </div>
+  <div id="focus"></div>
+  <button id="pause">Ⅱ　暫停　Esc</button>
+  <button id="developer">時間軸　T</button>
+ </aside>
+</main>
+<dialog id="panel"><div class="line">月 影 千 花　／　試 作 3.1</div>
+ <h3 id="heading"></h3>
+ <div id="report"></div>
+ <section id="editor">
+  <div class="row"><label for="which">測試曲目</label><select id="which"><option value="boss">Boss　／　Ritual of the In Scale</option><option value="stage">一般戰　／　In-Scale Tsugaru</option></select></div>
+  <div id="parts"></div>
+  <div class="row"><label for="seconds">跳至秒數</label><input type="number" min="0" step=".001" id="seconds"><output id="target"></output></div>
+  <input type="range" min="0" step=".001" aria-label="音樂時間" id="seek">
+  <div class="row"><label for="offset">延遲校正</label><input id="offset" type="range" min="-300" max="300" step="5"><output id="delta"></output></div>
+  <p>畫面比聲音慢時調高，太早則調低。跳段將重設本局，並重建當下的彈幕。</p>
+  <label><input id="training" type="checkbox"> 無傷練習</label>
+ </section>
+ <section id="sound">
+  <div class="row"><label for="music">音樂</label><input type="range" id="music"><output id="vol"></output></div>
+  <div class="row"><label for="fx">音效</label><input type="range" id="fx"><output id="svol"></output></div>
+ </section>
+ <nav id="actions"></nav>
+</dialog>
+<script>/*GAME*/</script></body></html>

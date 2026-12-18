@@ -1,0 +1,78 @@
+# 月影千花
+
+第二階段的試玩流程由標題、黃昏神社、狐嫁與真身四式與結算組成。所有座標以 560 × 800 戰場為準，固定每秒 60 次邏輯更新，Phaser 3 管理遊戲循環與 Canvas。畫面、聲音與儲存不參與模擬，測試可以直接驅動戰鬥。
+
+- character.js 管理角色名冊、解鎖條件、選角驗證與開局屬性。各角色的數值與行為放在 characters/，目前只有花守澪。
+- power.js 管理掉落物、吸收及按角色曲線升級。浮游砲由花守澪的 prepare 與 fire 控制。Power 和浮游砲由每局 Battle 持有，不寫入永久存檔。
+- shrine.js 安排敵機進場、軌跡、生命和階段。patterns.js 的招式只依賴發射器、瞄準角和時間。後續關卡各自提供同樣的更新介面、背景與曲目 ID。
+- battle.js 統一處理輸入、物件池、相對運動碰撞、擦彈、炸彈、擊破與結算事件。
+- render.js 只讀取戰鬥狀態，使用預先繪製的彈圖及分層背景。介面採 DOM，鍵盤和滑鼠共用動作。
+- audio.js 負責效果音和兩路音量，music.js 以 Web Audio 解碼、快取、交叉淡化和循環曲檔。切換場景時以請求序號使過期的解碼結果失效。
+- save.js 以版本化本機資料保存結算與設定。未來商店應在扣款前核對各項上限與價格，並在開局時由存檔產生角色屬性快照。試玩版不扣款、不套用未開放技能、不解鎖不存在的關卡。
+- balance.js 集中定義升級門檻、掉落機率、點數與生命值。power.js 只在擊破時透過 Battle.random 抽取一次。可傳入固定亂數產生器重現掉落，敵人編隊和射擊時序不受亂數影響。
+- cutins.js 繪製招式立繪和勝利演出。shrine.js 的 intro 設定立繪時間，期間不產生 Boss 攻擊且雙方不會互相造成傷害。
+
+## 角色擴充
+
+目前使用 `roster` 內唯一的起始角色花守澪。標題、試玩流程和操作完全沿用原版。戰鬥模擬可以在 Node.js 中執行，圖片和 Canvas 繪製留在瀏覽器端。
+
+1. 在 `src/characters/` 定義新角色，參考 `mio.js`，並於 `src/character.js` 的 `roster` 註冊。使用唯一且固定的字串 `id`，顯示名稱可以修改。設定 `starter:true` 代表初始可用。名冊須至少保留一位起始角色。
+2. 在 `src/balance.js` 的 `powerCurves` 新增從 0 開始且嚴格遞增的累計門檻，角色以 `thresholds` 引用。側欄刻度、上限及拾取邏輯依本局角色重建。`modes` 提供一般和低速的射擊名稱，`powerHint` 提供操作說明。
+3. 在 `src/characters/views.js` 登記角色 `assets` 對應的繪製工廠，可共用既有素材。以靜態 import 載入圖片，建置時會嵌入單檔版。繪製順序為 `projectiles`、敵人、道具、`body`、粒子、`effects`、敵彈與判定點。角色檔案可提供各自的精靈、攻擊圖案與技能特效。
+4. 角色的 `story[stage.id]` 存放各事件的劇情資料鍵。`stageEnd` 可分別指定 `win` 和 `loss`。沒有註冊對話介面時遊戲直接繼續。
+
+### 戰鬥資料與行為
+
+| 欄位 | 用途 |
+| --- | --- |
+| fast、slow、radius、graze | 每幀移速、低速、判定半徑與擦彈距離 |
+| lives、bombs、hitInvincibility、magnet | 初始生命、必殺技次數、受擊無敵幀與吸收距離 |
+| damage、shotRadius、shotInterval、shotCapacity | 單發傷害、子彈半徑、正整數射擊間隔與子彈池容量 |
+| grazePoints、coinRate | 擦彈得分與金幣倍率 |
+| prepare(g)、fire(g) | 拾取道具後更新角色專屬物件，冷卻歸零時發射 |
+| skill、ultimate | 可選特殊技能與 X 鍵必殺技 |
+
+每局可變資料放在 Battle 實例。角色定義、行為函式及劇情表是共用設定，不能把計時器或浮游砲位置寫回定義。技能的 `activate(g)` 回傳當次施放狀態，回傳空值代表未發動。可選的 `affect(g, enemy, cast)` 在每名敵人移動後執行，`tick(g, cast)` 每幀執行一次，回傳真值保留狀態。特殊技能可透過 `g.skill()` 或輸入 `skill` 觸發。花守澪未配置額外技能，沒有新增按鍵。`g.bomb()` 保留原本 X 鍵操作，成功發動才消耗一次。
+
+### 解鎖與共通成長
+
+沿用 `tsukikage.v1`。新增的 `selectedCharacter`、`unlockedCharacters` 和 `defeatedBosses` 與原本的數字關卡進度 `unlocked` 分開。舊存檔若有通關紀錄且缺少 Boss 欄位，會補記唯一既有 Boss 夕霧。載入只在記憶體補齊欄位，下一次設定或結算時一併寫入。
+
+- 設定 `unlock: {boss: 'yugiri'}` 可依過往及新通關紀錄解鎖。特殊條件可設定 `unlock: {when: (profile, run) => run.won && run.graze >= 100}`。同時指定時任一成立即解鎖。若兩項必須同時達成，在 when 內合併判斷即可。條件只在結算時檢查，已解鎖的角色不會因下一局失敗而消失。
+- 未來介面呼叫 `selectCharacter(save, id)` 驗證名冊和持有狀態，回傳 true 後呼叫 `write()` 儲存。未知或未解鎖的選角會退回起始角色。`main.js` 開局時已使用 `selectedHero(save)`。
+- 金幣、七項永久技能等級、最高分與關卡進度皆由所有角色共用。開局時 `prepareHero` 複製基礎數值和門檻，將 `save.skills` 傳給共用的 `growthRules`。每條規則以技能鍵註冊，只調整該局屬性，例如日後可定義 `lives: (hero, level) => { hero.lives += level }`。正式版規則目前留空，既有預留技能值不會改動本版平衡。測試可透過第四參數 `growth` 注入規則。
+
+## 劇情接口
+
+建立 Battle 時以第四個參數傳入 hooks。每個處理函式接收當局實例、resume 及角色對應的劇情鍵。原本只使用前兩個參數的處理方式仍然有效。未註冊的事件直接略過。註冊後在呼叫 resume 前不更新戰鬥、射擊、炸彈與計時器。處理函式需要自行關閉劇情介面並呼叫 resume，重複呼叫不會推進另一個事件。此版沒有註冊劇情畫面。
+
+| 事件 | 時機 |
+| --- | --- |
+| beforeStage | 首次更新之前 |
+| beforeBoss | 清掉雜兵與敵彈後、建立 Boss 前 |
+| afterBoss | 最後一式擊破後、勝利演出前 |
+| stageEnd | 勝利或死亡演出後、交付結算前 |
+
+```js
+function showStory(battle, resume, scene) {
+  if (!scene) return resume()
+  dialogue.show(scene, resume)
+}
+const hooks = {
+  beforeStage: showStory,
+  beforeBoss: showStory,
+  afterBoss: showStory,
+  stageEnd: showStory
+}
+const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills: save.skills})
+```
+
+上例的 dialogue 是未來由介面層提供的物件。切換畫面時，介面層也應清掉已按住的方向鍵並接管交談期間的輸入。
+
+
+## 第一關的兩種形態
+
+- shrine.js 管理四段生命值與換式，前三式只有狐嫁的名稱、肖像與精靈。bossId 保持 yugiri，舊版角色解鎖和通關紀錄可沿用。
+- 第三式結束時 ritual.js 複製殘彈的位置和顏色供繪製，清空碰撞池。Battle.step 在 390 幀內只推進解放演出和模擬時鐘。移動、敵我射擊、傷害、道具和技能計時全部凍結，Esc 仍可暫停。
+- ceremony.js 負責面具、狐火、月光與九尾剪影。第 300 幀觸發 climax，顯示終式名稱。第 373 幀換成最終精靈，最後 17 幀淡入戰場。第 390 幀解除鎖定。
+- 音樂沿用原 Boss 主題材料，前三式為 108、128、152 BPM，終式為 180 BPM。music.js 預解碼下一首曲子，第三式同時預解碼鈴聲與終式。解放期間暫停會同步凍結當前音軌的播放位置。更動 downbeat 時應同步調整 music/wedding.py 的單次音軌。

@@ -1,0 +1,158 @@
+import {createViews} from '../src/characters/views.js'
+import mask from '../assets/spirit2.png'
+import lantern from '../assets/unit2.png'
+import grove from './bamboo.webp'
+
+const W=560,H=800,tau=2*Math.PI
+const load=url=>{const im=new Image();im.src=url;return im}
+const bg=load(grove),boss=load(mask),lamp=load(lantern)
+export const ready=Promise.all([bg,boss,lamp].map(im=>im.decode()))
+function stamp(w,h,draw){
+ const out=document.createElement('canvas')
+ out.width=w;out.height=h
+ const c=out.getContext('2d')
+ c.translate(w/2,h/2);draw(c)
+ return out
+}
+function glow(c,r,stops){
+ const g=c.createRadialGradient(0,0,0,0,0,r)
+ for(const [at,col] of stops)g.addColorStop(at,col)
+ c.fillStyle=g;c.fillRect(-r,-r,2*r,2*r)
+}
+function circle(c,x,y,r,stroke,width=1){
+ c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle=stroke;c.lineWidth=width;c.stroke()
+}
+function sprite(c,im,x,y,w,angle=0){
+ c.save();c.translate(x,y);c.rotate(angle);c.drawImage(im,-w/2,-w/2,w,w);c.restore()
+}
+const views=createViews({stamp,glow,circle,sprite,W,H})
+const colors=['#ff2559','#ffa930','#18e5bd','#b46bff','#78d2ff','#ff3754']
+const balls=colors.map((col,i)=>{
+ const r=i===5?29:i===4?10:13
+ return stamp(r*2,r*2,c=>{
+   glow(c,r,[[0,'#fffde6'],[.19,'#fffbea'],[.34,col],[.48,col],[.52,'#ffffed'],[.58,'#1b082f'],[.64,col+'9a'],[1,col+'00']])
+   if(i===5)circle(c,0,0,18,'#ffdf87',1.5)
+ })
+})
+const gold=stamp(310,310,c=>glow(c,155,[[0,'#ff6949a8'],[.55,'#f94f4b42'],[1,'#fb284900']]))
+const dark=stamp(W,H,c=>{
+ c.imageSmoothingEnabled=true
+ const g=c.createLinearGradient(0,-400,0,400)
+ g.addColorStop(0,'#06051bc7');g.addColorStop(.32,'#09051d45');g.addColorStop(1,'#00101d33')
+ c.fillStyle=g;c.fillRect(-280,-400,W,H)
+})
+function text(c,s,x,y,size,color='#fff0ca',align='center'){
+ c.save();c.shadowColor='#09041b';c.shadowBlur=6;c.fillStyle=color
+ c.font='bold '+size+'px "Noto Serif CJK TC","PMingLiU",serif'
+ c.textAlign=align;c.fillText(s,x,y);c.restore()
+}
+function seal(c,e,t,pulse){
+ c.save();c.translate(e.x,e.y);c.rotate(t*.2)
+ c.globalAlpha=.65+.35*pulse
+ c.drawImage(gold,-155,-155)
+ const r=70+pulse*13
+ circle(c,0,0,r,'#ffce78b0',1.2)
+ circle(c,0,0,r-4,'#f99a8288')
+ for(let i=0;i<12;i++){
+   c.rotate(tau/12)
+   c.beginPath();c.moveTo(0,-r-9);c.lineTo(-3,-r);c.lineTo(0,-r+10);c.lineTo(3,-r);c.closePath()
+   c.fillStyle=i%3===0?'#ffe5a6':'#ff9577';c.fill()
+   c.beginPath();c.ellipse(0,-r*.57,12,r*.4,0,0,tau);c.strokeStyle='#ffb9757d';c.stroke()
+ }
+ c.restore()
+}
+function ghostWarning(c,b){
+ const a=Math.atan2(b.vy,b.vx)+b.turn
+ c.save();c.translate(b.x,b.y);c.rotate(a)
+ c.strokeStyle='#ffe59d';c.lineWidth=1.6
+ c.beginPath();c.moveTo(9,-3);c.lineTo(15,0);c.lineTo(9,3);c.stroke();c.restore()
+}
+let image
+export function draw(c,g){
+ const view=views.get(g.hero.assets),p=g.player,t=g.clock
+ if(!image&&bg.naturalWidth)image=stamp(560,824,z=>z.drawImage(bg,-280,-412,560,824))
+ const pulse=Math.max(0,1-(t-g.lastKick)*3.8)**2
+ const beat=Math.max(0,1-(t-g.lastStrong)*3.5)
+ const hat=Math.max(0,1-(t-g.lastGlint)*9)
+ c.save()
+ c.imageSmoothingEnabled=false
+ if(image)c.drawImage(image,0,Math.round(-12-11*Math.cos(t*.19)))
+ c.drawImage(dark,0,0)
+ if(pulse>0||g.part===6){
+   c.fillStyle='rgba(235,60,64,'+(.085*pulse+(g.part===6?.11:0))+')'
+   c.fillRect(0,0,W,H)
+ }
+ for(let j=0;j<43;j++){
+   const x=(91*j+25*Math.sin(t+j)+560)%560,y=(810+j*131-(t*(12+j%19))%810)%810
+   c.fillStyle=j%3?'#ffde94':'#77ffe3'
+   c.globalAlpha=.29+.2*Math.sin(t*3+j)+hat*.32
+   c.fillRect(x,y,2,j%3?2:5)
+ }
+ c.globalAlpha=1
+ if(g.boss){
+   seal(c,g.boss,t,pulse)
+   if(t-g.charge<.52){
+     const r=105-115*(t-g.charge)
+     circle(c,g.boss.x,g.boss.y,r,'#ff6e6e',2)
+     circle(c,g.boss.x,g.boss.y,r+5,'#ffddb885')
+   }
+   if(!g.broken&&t-g.aimAt<.32){
+     c.save();c.translate(g.boss.x,g.boss.y);c.rotate(g.angle)
+     c.strokeStyle='#ffc35eb5';c.setLineDash([4,6])
+     for(const side of [-1,1]){
+       c.beginPath();c.moveTo(36,side*18);c.lineTo(145,side*73);c.stroke()
+     }
+     c.restore()
+   }
+   for(const x of [73,487]){
+     const r=5+beat*4
+     circle(c,x,96,r,'#83e7ed80',1.4)
+     circle(c,x,96,r+3,'#b4efff45')
+   }
+ }
+ view.projectiles(c,g)
+ for(const e of g.enemies){
+   const im=e.kind===2?boss:lamp,w=e.kind===2?104+beat*5:54
+   sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2))
+   if(e.flash){c.save();c.globalAlpha=.18;c.globalCompositeOperation='lighter';sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2));c.restore()}
+ }
+ view.body(c,g)
+ for(let i=0;i<g.sparks.n;i++){
+   const b=g.sparks.items[i];c.globalAlpha=1-b.age/24;c.fillStyle=colors[b.c];c.fillRect(b.x,b.y,2,4)
+ }
+ c.globalAlpha=1
+ view.effects(c,g)
+ c.globalAlpha=1
+ for(let i=0;i<g.bullets.n;i++){
+   const b=g.bullets.items[i],im=balls[b.c]
+   if(b.age<16)c.globalAlpha=.28+b.age*.044
+   if(b.turn&&b.age>32&&b.age<62)ghostWarning(c,b)
+   c.drawImage(im,Math.round(b.x)-im.width/2,Math.round(b.y)-im.height/2)
+   if(b.age<16)c.globalAlpha=1
+ }
+ if(p.focus){
+   circle(c,p.x,p.y,g.hero.graze,'#fff6be73')
+   circle(c,p.x,p.y,4.5,'#10051d',5);circle(c,p.x,p.y,4,'white',2.7);circle(c,p.x,p.y,1.25,'#ff183c',2.5)
+ }
+ const start=g.song.parts[g.part],end=g.song.parts[g.part+1]?.[0]??g.song.duration
+ c.fillStyle='#060c19db';c.fillRect(0,0,W,47)
+ text(c,start[1],14,25,17,'#ffe1ac','left')
+ if(g.boss){
+   const e=g.boss
+   text(c,(g.broken?'擊破  ✦  ':e.hp+' / '+e.max+'     ')+Math.max(0,end-t).toFixed(1)+' s',546,25,16,g.broken?'#89ffce':'#ffeeca','right')
+   c.fillStyle='#50354b';c.fillRect(14,34,532,5)
+   c.fillStyle=g.broken?'#8ee8c7':'#ff7890';c.fillRect(14,34,532*(g.broken?1:e.hp/e.max),5)
+   text(c,'▲',e.x,797,12,'#ffc582')
+ }else text(c,'試射演練　・　擊破 '+g.kills,546,25,16,'#9fefdc','right')
+ if(t-g.warn<2.84){
+   c.fillStyle='#2d0515b0';c.fillRect(0,304,560,72)
+   text(c,'終 曲 將 至　 ◆　'+Math.ceil(182.15-t),280,347,24,'#ffd5a6')
+ }else if(t-g.breakAt<1.25&&g.broken){
+   c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
+   text(c,'擊 破　+ 6,000'+(g.breaks%2===0?'　◆ 炸彈 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
+ }else if(t-start[0]<1.55){
+   c.globalAlpha=Math.min(1,(1.55-t+start[0])*3)
+   text(c,start[1],280,270,27)
+ }
+ c.restore()
+}
