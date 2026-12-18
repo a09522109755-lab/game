@@ -27,11 +27,13 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss'):
+    def jump(t,track='boss',survival=False,layer='all'):
         page.keyboard.press('t')
         page.select_option('#which',track)
         page.locator('#seconds').fill(str(t))
         page.locator('#training').check()
+        page.locator('#survival').set_checked(survival)
+        page.select_option('#layer',layer)
         page.locator('#actions button').first.click()
         page.wait_for_function("!document.querySelector('#panel').open")
         page.wait_for_timeout(300)
@@ -47,6 +49,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
           }
         }''')
         jump(0)
+        page.keyboard.down('Shift')
         page.wait_for_selector('#panel[open]',timeout=205000)
         data=page.evaluate('stats')
         print('Phase stamps',data)
@@ -76,8 +79,21 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert page.evaluate("JSON.parse(localStorage.getItem('tsukikage.sync31')).offset")==50
         for at in [1.82,13.135,24.495,69.95,104.04,175.05,182.15,188.4]:
             jump(at)
+        page.wait_for_function('starts.at(-1)[2]===182.15')
+        assert not page.locator('#panel').is_visible()
+        page.keyboard.press('Escape')
+        page.keyboard.press('Escape')
+        page.keyboard.press('F2')
+        assert page.locator('#inspector').is_visible()
+        jump(24.1,layer='hat')
+        page.wait_for_timeout(950)
+        assert '峰值 0' in page.locator('#counts').text_content()
+        jump(24.1,layer='kick')
+        page.wait_for_timeout(900)
+        assert '峰值 16' in page.locator('#counts').text_content()
+        jump(188.4,survival=True)
         page.wait_for_selector('#panel[open]')
-        assert '終曲落幕' in page.locator('#heading').text_content()
+        assert '生存比較完成' in page.locator('#heading').text_content()
         page.locator('#actions button').last.click()
         jump(59.2,'stage')
         page.wait_for_timeout(1500)

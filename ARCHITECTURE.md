@@ -76,3 +76,18 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 - 第三式結束時 ritual.js 複製殘彈的位置和顏色供繪製，清空碰撞池。Battle.step 在 390 幀內只推進解放演出和模擬時鐘。移動、敵我射擊、傷害、道具和技能計時全部凍結，Esc 仍可暫停。
 - ceremony.js 負責面具、狐火、月光與九尾剪影。第 300 幀觸發 climax，顯示終式名稱。第 373 幀換成最終精靈，最後 17 幀淡入戰場。第 390 幀解除鎖定。
 - 音樂沿用原 Boss 主題材料，前三式為 108、128、152 BPM，終式為 180 BPM。music.js 預解碼下一首曲子，第三式同時預解碼鈴聲與終式。解放期間暫停會同步凍結當前音軌的播放位置。更動 downbeat 時應同步調整 music/wedding.py 的單次音軌。
+
+## 第二關 3.2 音樂戰
+
+第二關保留獨立建置、共用 Battle 與角色程式。第一關的 src、素材、關卡入口和存檔未更動。
+
+### 從音樂到攻擊
+
+1. sync/clock.js 沿用 Web Audio 的輸出時間估計。main.js 讀取原曲秒數，battle.js 加入校正值，按固定 60 Hz 模擬追上音訊進度。
+2. sync/score.js 指定兩首 MP3 的攻擊標記、Drop 和休止。accents.json 仍是候選清單，只直接供高頻光點取樣。sync/timeline.js 保留分段拍點錨點與 Cursor。先保留 Drop，依間距排入主要攻擊，再放入次要回應。同時點依轉場、主攻、次攻、視覺的順序派送。
+3. sync/patterns.js 將樂器層轉成攻擊或光影。正常模式下 BPM 不額外發射敵彈，弱拍可為既有曲線彈排定轉向。sync/resonance.js 繪製弦線、震波、扇形與蓄力預警。sync/difficulty.js 集中保存各段 HP、彈量、速度、間距、獎勵與火力參數。
+4. sync/trace.js 記錄最近事件、實際音源讀值、同屏峰值和最近 60 個模擬步的發射總數。補幀時同一顯示幀內派送的事件會共用當次聲音讀值，預定時間各自保留。sync/monitor.js 只負責介面。跳段重建的敵彈列入當前數量，不回填歷史分數與輸出統計。
+
+### 破防與重奏
+
+前六段歸零後等待下一個 section 事件，當段只保留弱化鼓環。最終段歸零後標示 defeated，清場、停止射擊並保護玩家，曲終才結算。complete() 在曲終且未擊破時傳回重播起點。main.js 沿用 Transport.play 重放原緩衝區，僅重建終句的 Cursor。epoch 將重播的音訊區間映射到連續模擬時間，確保敵彈年齡、生命、分數、剩餘血量、火力與獎勵不會重置。生存比較只改曲終判定。重新挑戰或主動跳段會建立新的戰鬥。

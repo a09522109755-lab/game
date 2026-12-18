@@ -1,13 +1,25 @@
 import Phaser from 'phaser'
 import {SyncBattle} from './battle.js'
 import {Transport} from './clock.js'
-import {songs,section} from './timeline.js'
+import {monitor} from './monitor.js'
+import {balance as cfg} from './difficulty.js'
+import {songs,section,layers} from './timeline.js'
 import {draw,ready} from './view.js'
 import stage from './audio/stage.mp3'
 import boss from './audio/boss.mp3'
 
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
 let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
+let debug=false
+function inspect(enabled){
+ debug=enabled
+ $('inspector').hidden=!debug;$('live').hidden=debug
+ $('toggle').setAttribute('aria-pressed',String(debug))
+ if(run)monitor(run,debug)
+}
+$('toggle').onclick=()=>inspect(!debug)
+for(const [key,caption] of Object.entries(layers))$('layer').add(new Option(caption,key))
+$('layer').onchange=()=>{if($('layer').value!=='all')$('debug').checked=true}
 const cache=new Map(),files={stage,boss},settings={music:52,fx:28,offset:0}
 try{
  const saved=JSON.parse(localStorage.getItem('tsukikage.sync31'))
@@ -85,7 +97,7 @@ function home(){
  generation++;transport?.pause();keys.clear();panel.close()
  $('menu').hidden=false;$('game').hidden=true;state='home';run=null
 }
-async function start(track,at=0,training=false,carry=0){
+async function start(track,at=0,training=false,carry=0,opts={}){
  const token=++generation
  transport?.pause()
  modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
@@ -94,11 +106,12 @@ async function start(track,at=0,training=false,carry=0){
    const [buffer]=await Promise.all([decode(track),ready])
    if(token!==generation)return
    at=Math.min(Math.max(0,at),buffer.duration-.12)
-   attempt={track,at,training,carry};roadScore=carry
-   run=new SyncBattle(track,at,{event:effect,offset:settings.offset/1000,training})
+   attempt={track,at,training,carry,opts};roadScore=carry
+   run=new SyncBattle(track,at,{...opts,event:effect,offset:settings.offset/1000,training})
+   inspect(opts.debug??false)
    $('menu').hidden=true;$('game').hidden=false;panel.close()
    $('track').textContent=run.song.title
-   $('mode').textContent=training?'無 傷 練 習':track==='boss'?'BOSS　／　試 作':'STAGE　02　／　試 射'
+   $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　試 作':'STAGE　02　／　試 射'
    $('field').querySelector('canvas')?.blur()
    keys.clear();state='playing';transport.play(buffer,at)
    hud(at)
@@ -109,7 +122,7 @@ async function start(track,at=0,training=false,carry=0){
    if(token===generation)modal('error','無法載入樂曲','請使用支援 Web Audio 和 MP3 的瀏覽器，並允許播放音訊。',[['返回',home]])
  }
 }
-function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry)}
+function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry,attempt.opts)}
 function resume(){
  if(!run||run.over)return
  unlock();panel.close();keys.clear();state='playing';transport.resume()
@@ -123,15 +136,16 @@ function pause(){
 function finish(){
  transport.pause()
  if(run.won&&run.track==='stage'){
-   start('boss',0,run.training,run.score)
+   start('boss',0,run.training,run.score,{...attempt.opts,power:run.power,debug})
    return
  }
  effect(run.won?'victory':'hit')
- const title=run.won?'終曲落幕':'挑戰失敗'
+ const title=run.won?(run.survival?'生存比較完成':'終曲落幕'):'挑戰失敗'
  const prefix=run.training?'無傷練習　':attempt.at?'跳段測試　':''
  const result=prefix+time(transport.position)+'　／　'+stamp(run.song.duration)+
    '\n本局分數　'+(run.score+roadScore)+'　　擦彈　'+run.graze+
-   (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*6000:'\n擊破燈籠　'+run.kills)+
+   (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*cfg.breakScore:'\n擊破燈籠　'+run.kills)+
+   (run.reprises?'\n終章重奏　'+run.reprises+' 次':'')+
    (roadScore?'\n含一般戰試射分數　'+roadScore:'')
  modal('result',title,result,[['重新挑戰',retry],['時間軸',editor],['從頭挑戰 Boss',()=>start('boss')],['返回標題',home]])
 }
@@ -158,16 +172,20 @@ function editor(){
  prior=state
  if(state==='playing')transport.pause()
  modal('edit','音樂時間軸','',[
-   ['跳至此處試玩',()=>start($('which').value,+$('seek').value,$('training').checked)],
+   ['跳至此處試玩',()=>start($('which').value,+$('seek').value,$('training').checked,0,{layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked})],
    ['返回',cancelEdit]])
  $('which').value=run?.track||'boss'
  $('training').checked=run?.training||false
+ $('survival').checked=run?.survival||false
+ $('layer').value=run?.layer||'all'
+ $('debug').checked=run?debug:false
  chooseTrack(run?transport.position:0)
 }
 function cancelEdit(){
  if(prior==='result')finish()
  else if(run){
    run.offset=settings.offset/1000
+   inspect($('debug').checked)
    if(prior==='playing')resume()
    else{state='playing';pause()}
  }else home()
@@ -189,6 +207,7 @@ function escape(){
 window.addEventListener('keydown',e=>{
  const code=e.code
  if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(code==='F2'&&state==='playing'){e.preventDefault();if(!e.repeat)inspect(!debug);return}
  if(code==='Escape'){e.preventDefault();if(!e.repeat)escape();return}
  if(code==='KeyT'&&['playing','home','paused'].includes(state)){
    e.preventDefault();if(!e.repeat)editor();return
@@ -219,7 +238,10 @@ function hud(t){
  put('score',String(run.score+roadScore).padStart(9,'0'))
  put('life','♥'.repeat(run.life));put('bombs','◆'.repeat(run.bombs)||'—')
  put('graze',run.graze);put('breaks',run.boss?run.breaks+'/7':run.kills)
- put('focus','Lv. 3　・　'+run.hero.modes[+run.player.focus])
+ const target=run.hero.thresholds[run.level]
+ put('focus','Lv.'+run.level+'　'+run.hero.modes[+run.player.focus]+'　P '+run.power+(target?'/'+target:' MAX'))
+ $('powerFill').style.width=(100*run.power/(target||run.power))+'%'
+ monitor(run,debug)
 }
 class Rhythm extends Phaser.Scene{
  create(){
@@ -230,7 +252,10 @@ class Rhythm extends Phaser.Scene{
    if(audio.state!=='running'){pause();return}
    const t=transport.position
    run.advance(t,input())
-   if(t>=transport.buffer.duration-.0001)run.complete()
+   if(t>=transport.buffer.duration-.0001&&!run.over){
+     const replay=run.complete()
+     if(replay!==undefined)transport.play(transport.buffer,replay)
+   }
    hud(t)
    if(run.over)finish()
  }

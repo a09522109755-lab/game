@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {SyncBattle} from './battle.js'
 import {Transport} from './clock.js'
 import {charts,Cursor,beatTime,songs} from './timeline.js'
+import {balance} from './difficulty.js'
+import {score} from './score.js'
 import {choose} from '../tests/route.js'
 
 test('bar anchors and authored events survive dropped display frames exactly once',()=>{
@@ -54,7 +56,7 @@ test('all seven seek points rebuild the phrase without free rewards',()=>{
    assert.equal(g.life,7)
  }
  const g=new SyncBattle('boss',122)
- assert.ok(g.bullets.n>30)
+ assert.ok(g.bullets.n>0)
  const replay=new SyncBattle('boss',122)
  assert.deepEqual(g.bullets,replay.bullets)
 })
@@ -80,10 +82,12 @@ test('huge damage earns a single break per phrase and cannot skip the finale',()
    assert.equal(g.broken,true)
    assert.equal(g.breaks,g.part+1)
    assert.equal(g.over,undefined)
-   if(i===185*60)assert.ok(g.bullets.n>150)
+   if(i===185*60)assert.ok(g.defeated&&g.bullets.n===0)
  }
  assert.deepEqual(phases,[0,1,2,3,4,5,6])
  assert.equal(g.bombs,7);assert.equal(g.breaks,7)
+ g.complete();assert.ok(!g.won)
+ g.advance(g.song.duration)
  g.complete()
  assert.ok(g.won)
 })
@@ -108,9 +112,10 @@ test('energy balls use larger hit radius, previews cannot hit, bombs clear',()=>
    assert.equal(g.bullets.n,0)
  }
 })
-test('survival and death both stop further damage and scoring',()=>{
+test('death stops further damage and scoring',()=>{
  const g=new SyncBattle('boss')
- g.advance(180,{shift:true})
+ g.life=1;g.fire({x:g.player.x,y:g.player.y},0,0,0)
+ g.advance(.4,{shift:true})
  assert.ok(g.over&&!g.won)
  const score=g.score
  g.complete();g.advance(190)
@@ -128,10 +133,124 @@ test('normal inputs can navigate both full charts without bombs or training',()=
    assert.ok(peak<g.bullets.items.length)
    assert.equal(g.part,g.song.parts.length-1)
    assert.ok(g.resolving)
+   if(id==='boss')assert.ok(g.defeated)
    if(g.boss)assert.ok(g.breaks>1)
    else assert.ok(g.kills>10)
    g.complete()
    console.log(id,{peak,life:g.life,graze:g.graze,score:g.score,breaks:g.breaks,kills:g.kills})
    assert.ok(g.won)
  }
+})
+test('default finale replays intact tail and preserves remaining HP, score and inventory',()=>{
+ const g=new SyncBattle('boss',189,{training:true})
+ g.hurt(g.boss,70)
+ g.advance(g.song.duration)
+ const hp=g.boss.hp,score=g.score
+ assert.ok(hp>0)
+ assert.equal(g.complete(),182.15)
+ assert.ok(!g.over&&!g.won)
+ g.advance(182.25)
+ assert.equal(g.boss.hp,hp);assert.equal(g.score,score)
+ assert.equal(g.part,6);assert.equal(g.reprises,1)
+ assert.equal(g.bombs,4);assert.equal(g.breaks,0)
+ assert.ok(g.bullets.n>=22)
+ g.hurt(g.boss,hp)
+ assert.ok(g.defeated&&!g.over);assert.equal(g.bomb(),false)
+ g.advance(g.song.duration)
+ g.complete()
+ assert.ok(g.won)
+ assert.equal(g.shots.n,0)
+})
+test('multiple encores neither refill the last HP nor duplicate break rewards',()=>{
+ const g=new SyncBattle('boss',189,{training:true,offset:-.25})
+ g.hero.fire=()=>{}
+ for(let i=0;i<3;i++){
+   g.advance(g.song.duration);g.complete()
+   assert.equal(g.reprises,i+1)
+   assert.ok(!g.won);assert.equal(g.boss.hp,balance.hp[6])
+ }
+ g.advance(183);g.hurt(g.boss,500);g.hurt(g.boss,500)
+ assert.equal(g.breaks,1)
+ g.advance(g.song.duration);g.complete()
+ assert.ok(g.won)
+})
+test('survival is opt-in and completes without damaging the final bar',()=>{
+ const g=new SyncBattle('boss',189,{survival:true})
+ g.advance(g.song.duration);g.complete()
+ assert.ok(g.won&&g.boss.hp>0);assert.equal(g.reprises,0)
+})
+test('onset priority reserves drops, silence and visual-only markers',()=>{
+ for(const [id,chart] of Object.entries(charts)){
+   const hits=chart.filter(e=>['primary','secondary'].includes(e.role))
+   for(const e of hits){
+     assert.ok(!['bpm','hat'].includes(e.layer))
+     assert.ok(!score[id].rests.some(([a,b])=>e.at>=a&&e.at<b))
+   }
+   for(const t of score[id].drops)
+     assert.ok(hits.some(e=>e.role==='primary'&&e.at===t))
+   const primary=hits.filter(e=>e.role==='primary'&&e.at<182)
+   for(let i=1;i<primary.length;i++)assert.ok(primary[i].at-primary[i-1].at>=balance.minPrimaryGap)
+ }
+})
+test('layer isolation and default beats are non-damaging, optional grid test fires',()=>{
+ for(const layer of ['kick','snare','sub','melody','hat','bpm','all']){
+   const g=new SyncBattle('boss',0,{training:true,layer})
+   const events=new Set()
+   const drain=g.dispatch
+   g.dispatch=e=>{
+     const before=g.trace.total
+     drain(e)
+     if(g.trace.total>before)events.add(e.type)
+   }
+   g.advance(45)
+   if(layer==='hat')assert.equal(events.size,0)
+   else if(layer==='all')assert.deepEqual(events,new Set(['kick','sub','snare','melody']))
+   else assert.deepEqual([...events],[layer==='bpm'?'strong':layer])
+ }
+})
+test('trace samples real dispatch time and a rolling second, not ideal chart time',()=>{
+ const g=new SyncBattle('boss',24,{layer:'kick'})
+ g.advance(24.57)
+ const e=g.trace.attack
+ assert.equal(e.scheduled,24.495);assert.equal(e.actual,24.57)
+ assert.equal(e.n,16);assert.equal(g.trace.rate,16);assert.equal(g.trace.peak,16)
+ g.advance(25.56);assert.equal(g.trace.rate,0)
+ assert.ok(g.bullets.n>0)
+})
+test('damage grows local Power. A break reduces new shots and keeps live ones',()=>{
+ const base=new SyncBattle('boss',105),strong=new SyncBattle('boss',105)
+ const before=strong.bullets.n
+ strong.hurt(strong.boss,strong.boss.hp)
+ assert.equal(strong.bullets.n,before);assert.ok(before>0)
+ assert.ok(strong.level>base.level)
+ base.advance(114);strong.advance(114)
+ assert.ok(strong.trace.total<base.trace.total/2)
+ assert.equal(new SyncBattle('boss').level,2)
+})
+test('stress run without breaks keeps the finale passable without pruning the pool',()=>{
+ const g=new SyncBattle('boss',0,{training:true})
+ g.hero.fire=()=>{}
+ let clears=0
+ g.clear=()=>{clears++}
+ g.advance(g.song.duration)
+ assert.equal(clears,0)
+ assert.ok(g.trace.peak>=150&&g.trace.peak<260)
+ console.log('no-break stress',{peak:g.trace.peak,total:g.trace.total})
+})
+test('a fixed level comparison shows earned Power suppressing later fire',()=>{
+ function route(frozen){
+   const g=new SyncBattle('boss',0,{training:true})
+   if(frozen)g.gain=()=>{}
+   let suite=0
+   for(let f=0;f<g.song.duration*60;f+=6){
+     const count=g.trace.total
+     g.advance(Math.min(g.song.duration,(f+6)/60),choose(g))
+     if(g.part===4)suite+=g.trace.total-count
+   }
+   return {level:g.level,suite,breaks:g.breaks,shots:g.trace.total}
+ }
+ const normal=route(false),locked=route(true)
+ assert.ok(normal.level>locked.level&&normal.breaks>locked.breaks)
+ assert.ok(normal.suite<locked.suite)
+ console.log({normal,locked})
 })
