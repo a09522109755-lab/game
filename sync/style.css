@@ -106,3 +106,4 @@ summary{cursor:pointer}
 details input{max-width:18em}
 #panel:has(#editor:not([hidden])){font-size:clamp(12px,1.78vh,19px);padding:1.15em 1.9em}
 #panel:has(#editor:not([hidden])) .row{margin:.36em 0}
+.short{display:block;font-size:.9em;margin:.45em 0;color:var(--gold)}

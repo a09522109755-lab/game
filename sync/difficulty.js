@@ -24,11 +24,20 @@ const tuned={
  echo:5,echoSpeed:.78,brokenPairs:2,
  finale:{...balance.finale,rows:4,halfGap:73,sway:48,interval:.21}
 }
+// Preserve the onset chart. Only the last ring gains a spoke, and drops
+// get one extra inner projectile. Most pressure comes from trajectory changes.
+export const defaultPreset='standard'
+const standard={
+ ...tuned,label:'3.4 標準',counts:[12,12,18,18,22,12,25],
+ broken:9,stagger:.60,lateBend:.245,curveSpeed:1.145,reverse:.011,
+ aimLead:15,subSpread:.12,echo:6,
+ finale:{...tuned.finale,halfGap:68,sway:52,interval:.195}
+}
 export const presets={
- original,tuned,
+ original,tuned,standard,
  hard:{...tuned,label:'高難度測試',counts:[12,14,20,20,24,12,26],broken:10,stagger:.68,lateBend:.27,
    curveSpeed:1.17,reverse:.013,aimLead:17,subSpread:.14,echo:7,brokenPairs:3,
    finale:{...tuned.finale,rows:5,halfGap:62,sway:55,interval:.18}}
 }
-export const practiceLimits={lives:9,uses:9}
-export function profile(key){return presets[key]??presets.tuned}
+export const practiceLimits={shortHP:380,lives:9,uses:9}
+export function profile(key){return Object.hasOwn(presets,key)?presets[key]:presets[defaultPreset]}

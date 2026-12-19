@@ -7,7 +7,7 @@ import {monitor} from './monitor.js'
 import {makeArrival} from './arrival-sound.js'
 import {leaveArrival} from './arrival.js'
 import {usePortrait} from './boss-art.js'
-import {balance as cfg,presets} from './difficulty.js'
+import {balance as cfg,presets,defaultPreset,practiceLimits} from './difficulty.js'
 import {songs,layers} from './timeline.js'
 import {draw,ready} from './view.js'
 import stage from './audio/stage.mp3'
@@ -16,6 +16,7 @@ import boss from './audio/boss.mp3'
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
 let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
 let debug=false,arrivalBuffer,concert
+$('shortHP').textContent=practiceLimits.shortHP+' HP'
 for(const [key,item] of Object.entries(presets))$('preset').add(new Option(item.label,key))
 $('portrait').onchange=async e=>{
  const file=e.target.files[0]
@@ -27,7 +28,7 @@ $('portrait').onchange=async e=>{
 }
 function practice(){
  const n=(id,fallback)=>$(id).value===''?fallback:+$(id).value
- return {layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked,
+ return {shortFinale:$('shortFinale').checked,layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked,
    life:n('lives',cfg.lives),uses:n('uses',cfg.bombs),power:n('initial',cfg.startPower),preset:$('preset').value}
 }
 function inspect(enabled){
@@ -150,6 +151,7 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    $('menu').hidden=true;$('game').hidden=false;panel.close()
    $('track').textContent=run.song.title
    $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　付 喪 神':'STAGE　02　／　道 中'
+   if(run.shortFinale)$('mode').textContent+='　 試打 '+practiceLimits.shortHP+' HP'
    $('field').querySelector('canvas')?.blur()
    if(!carry)keys.clear()
    state='playing';transport.play(buffer,at,track==='boss'&&!run.survival?concert.loopAt:null)
@@ -244,7 +246,8 @@ function editor(){
  $('survival').checked=run?.survival||false
  $('layer').value=run?.layer||'all'
  const options=run?attempt.opts:{}
- $('preset').value=options.preset??'tuned'
+ $('preset').value=options.preset??defaultPreset
+ $('shortFinale').checked=!!options.shortFinale
  $('lives').value=options.life??cfg.lives
  $('uses').value=options.uses??cfg.bombs
  $('initial').value=options.power??cfg.startPower

@@ -17,7 +17,7 @@
   <button class="choice" id="finale"><span>終式試演<small>靜寂・殘響　／　Lv.5　・　從蓄勢開始</small></span><i>›</i></button>
   <button class="choice" id="lab"><span>音樂時間軸<small>跳段練習　／　單層試聽　／　延遲校正</small></span><i>›</i></button>
   <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 千櫻結界　 ·　Esc 暫停</div>
-  <div class="version">3.3　✦　三味線付喪神　／　終式試作</div>
+  <div class="version">3.4　✦　三味線付喪神　／　迷霧竹林</div>
  </section>
 </main>
 <main id="game" hidden>
@@ -55,7 +55,7 @@
   <div class="buttons"><button id="developer">時間軸 T</button><button id="toggle">除錯 F2</button></div>
  </aside>
 </main>
-<dialog id="panel"><div class="line">月 影 千 花　／　試 作 3.3</div>
+<dialog id="panel"><div class="line">月 影 千 花　／　試 作 3.4</div>
  <h3 id="heading"></h3>
  <div id="report"></div>
  <section id="editor">
@@ -67,12 +67,13 @@
   <p>畫面比聲音慢時調高，太早則調低。跳段將重設本局，並重建當下的彈幕。</p>
   <div class="row"><label for="layer">事件層</label><select id="layer"></select></div>
   <div class="row"><label for="preset">難度測試</label><select id="preset"></select></div>
+  <label class="short"><input id="shortFinale" type="checkbox"> 終式短版試打（<span id="shortHP"></span>）</label>
   <div class="practice">
    <label>生命 <input id="lives" type="number" min="1" max="9" value="7"></label>
    <label>必殺 <input id="uses" type="number" min="0" max="9" value="4"></label>
    <label>Power <input id="initial" type="number" min="0" max="315" value="20"></label>
   </div>
-  <details><summary>本機立繪預覽</summary><label>三味線付喪神 <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg"></label><p id="artState">僅在此頁使用，不會上傳。重新整理可恢復四張原有立繪。</p></details>
+  <details><summary>本機立繪預覽</summary><label>三味線付喪神 <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg"></label><p id="artState">僅在此頁使用，不會上傳。僅供登場與演出預覽，戰鬥小圖固定。</p></details>
   <div class="checks"><label><input id="training" type="checkbox"> 無傷練習</label>
   <label><input id="survival" type="checkbox"> 生存比較</label>
   <label><input id="debug" type="checkbox"> 除錯 F2</label></div>

@@ -28,10 +28,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss',survival=False,layer='all',preset='tuned',loadout=(7,4,20)):
+    def jump(t,track='boss',survival=False,layer='all',preset='standard',loadout=(7,4,20),short=False):
         page.keyboard.press('t')
         page.select_option('#which',track)
         page.select_option('#preset',preset)
+        page.locator('#shortFinale').set_checked(short)
         for field,value in zip(('lives','uses','initial'),loadout):
             page.locator('#'+field).fill(str(value))
         page.locator('#seconds').fill(str(t))
@@ -43,12 +44,25 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_timeout(300)
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
     if args.finale:
+        page.evaluate('''() => {
+          window.hpText='';
+          const draw=CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText=function(str,x,y,...rest){
+            if(x===546&&y===25)window.hpText=str;
+            return draw.apply(this,[str,x,y,...rest])
+          }
+        }''')
+        jump(182.15,short=True)
+        page.wait_for_function("hpText.includes('/ 380')")
+        page.keyboard.press('Escape')
+        page.locator('#actions button').last.click()
         page.click('#finale')
         page.wait_for_selector('#game:visible')
         assert 'Lv.5' in page.locator('#focus').text_content()
-        assert abs(page.evaluate('starts[0][2]')-175.05)<.001
+        assert abs(page.evaluate('starts[1][2]')-175.05)<.001
         page.keyboard.down('Shift')
-        page.wait_for_function("starts.length===2 && starts[1][0]===4.5",timeout=65000)
+        page.wait_for_function("hpText.includes('/ 2660')",timeout=12000)
+        page.wait_for_function("starts.length===3 && starts[2][0]===4.5",timeout=65000)
         page.wait_for_timeout(1000)
         page.keyboard.press('Escape')
         frozen=page.locator('#timer').text_content()
@@ -58,7 +72,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.keyboard.press('Escape')
         page.wait_for_selector('#panel[open]')
         assert '終曲落幕' in page.locator('#heading').text_content()
-        assert page.evaluate("starts.length===3 && starts[2][0]===4.5 && starts[2][2]>0")
+        assert page.evaluate("starts.length===4 && starts[3][0]===4.5 && starts[3][2]>0")
         print(page.locator('#report').text_content())
     elif args.full:
         page.evaluate('''() => {
@@ -108,6 +122,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert page.evaluate('starts.at(-1)[2]')==0
         assert not skill.text_content() and len(uses.text_content())==4
         page.keyboard.press('t')
+        assert page.input_value('#preset')=='standard'
+        assert not page.locator('#shortFinale').is_checked()
         page.locator('#offset').fill('50')
         page.keyboard.press('Escape')
         assert page.evaluate("JSON.parse(localStorage.getItem('tsukikage.sync31')).offset")==50
@@ -127,7 +143,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         jump(24.1,layer='hat')
         page.wait_for_timeout(950)
         assert '峰值 0' in page.locator('#counts').text_content()
-        for preset,count in [('original',16),('tuned',18),('hard',20)]:
+        for preset,count in [('original',16),('tuned',18),('standard',18),('hard',20)]:
             jump(24.1,layer='kick',preset=preset)
             page.wait_for_timeout(900)
             assert f'峰值 {count}' in page.locator('#counts').text_content()

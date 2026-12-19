@@ -21,8 +21,9 @@ const scene={
 }
 export class SyncBattle extends Battle{
  constructor(track,seconds=0,{offset=0,training=false,survival=false,layer='all',power=cfg.startPower,
-   preset='tuned',life=cfg.lives,uses,carry,hero=syncMio,hooks={},event=()=>{}}={}){
+   preset,shortFinale=false,life=cfg.lives,uses,carry,hero=syncMio,hooks={},event=()=>{}}={}){
    super(event,scene,carry?.hero??hero,{hooks})
+   this.shortFinale=shortFinale
    this.difficulty=profile(preset)
    this.chart=eventsFor(track,this.difficulty)
    this.track=track;this.song=songs[track]
@@ -69,7 +70,7 @@ export class SyncBattle extends Battle{
    this.part=i
    if(!this.boss)return
    this.broken=false
-   this.boss.hp=this.boss.max=this.song.parts[i][2]
+   this.boss.hp=this.boss.max=i===6&&this.shortFinale?practiceLimits.shortHP:this.song.parts[i][2]
    if(!this.warming)this.event('change')
  }
  advance(seconds,input={}){

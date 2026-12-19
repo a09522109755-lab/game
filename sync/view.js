@@ -109,7 +109,7 @@ export function draw(c,g){
  if(!g.defeated)telegraph(c,g,circle)
  view.projectiles(c,g)
  for(const e of g.enemies){
-   if(e.kind===2){bossSprite(c,g,e,t);continue}
+   if(e.kind===2){bossSprite(c,g,e);continue}
    const im=lamp,w=54
    if(g.defeated)c.globalAlpha=Math.max(0,1-(t-g.breakAt)*1.6)
    sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2))

@@ -1,9 +1,10 @@
+import {motion,spriteSize} from './boss-motion.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {SyncBattle} from './battle.js'
 import {Transport} from './clock.js'
 import {charts,Cursor,beatTime,songs} from './timeline.js'
-import {balance} from './difficulty.js'
+import {balance,presets} from './difficulty.js'
 import {arrange} from './finale-audio.js'
 import {arrangement,finaleStart,atSource,loopAt,endAt,cycle,localTime} from './finale-score.js'
 import {score} from './score.js'
@@ -347,9 +348,9 @@ test('death and victory remove active effects; depleted practice loadout cannot 
  const fresh=new SyncBattle('boss',125)
  assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,4)
 })
-test('three profiles share cue times and preserve the original pre-finale suite',()=>{
+test('four profiles share cue times and preserve the original pre-finale suite',()=>{
  const totals=[]
- for(const preset of ['original','tuned','hard']){
+ for(const preset of ['original','tuned','standard','hard']){
    const g=new SyncBattle('boss',0,{preset,training:true})
    g.hero.fire=()=>{}
    const hits=g.chart.filter(e=>e.role==='primary')
@@ -363,7 +364,7 @@ test('three profiles share cue times and preserve the original pre-finale suite'
    totals.push([g.trace.total,g.trace.peak,suite])
  }
  assert.equal(totals[0][2],579)
- for(let i=1;i<3;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
+ for(let i=1;i<totals.length;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
  console.log('profiles [total,peak,suite]',totals)
 })
 test('one continuous run from the grove to the finale settles rewards once',()=>{
@@ -389,7 +390,7 @@ test('one continuous run from the grove to the finale settles rewards once',()=>
 })
 test('late rings pressure stationary lanes without making a no-X escape impossible',()=>{
  const contacts=[]
- for(const preset of ['original','tuned','hard']){
+ for(const preset of ['original','tuned','standard','hard']){
    let sum=0
    for(const x of [180,230,280,330,380]){
      const g=new SyncBattle('boss',0,{preset,training:true})
@@ -484,4 +485,54 @@ test('sample loop, pause and coda resume share the audible clock and do not laye
  assert.ok(Math.abs(starts.at(-1)-.8)<.0001)
  ctx.currentTime+=10
  assert.equal(clock.position,clock.end)
+})
+
+test('standard keeps the full 2660 HP finale independent of short developer trials',()=>{
+ const trial=new SyncBattle('boss',175.05,{shortFinale:true})
+ assert.equal(trial.boss.max,260)
+ trial.advance(finaleStart)
+ assert.equal(trial.boss.max,380)
+ const normal=new SyncBattle('boss',finaleStart)
+ assert.equal(normal.difficulty,presets.standard)
+ assert.equal(normal.chart,charts.boss)
+ for(const preset of [undefined,...Object.keys(presets)]){
+   const g=new SyncBattle('boss',finaleStart,{preset})
+   assert.equal(g.boss.max,2660)
+   g.hurt(g.boss,380)
+   assert.equal(g.boss.hp,2280)
+   assert.ok(!g.defeated&&!g.won)
+ }
+ assert.equal(trial.boss.max,380)
+})
+test('sprite reacts to audio cues and defeat without moving the hit circle',()=>{
+ assert.equal(spriteSize,130)
+ const g=new SyncBattle('boss',0)
+ const idle=motion(g)
+ g.advance(.55)
+ assert.notEqual(motion(g).y,idle.y)
+ g.advance(1.9)
+ assert.ok(motion(g).strike>0)
+ assert.deepEqual(motion(g),motion(new SyncBattle('boss',1.9)))
+ g.advance(13.18)
+ assert.ok(motion(g).bass>0)
+ g.advance(24.55)
+ const before={...g.boss},pose=motion(g)
+ assert.ok(pose.kick>0&&pose.drop>0)
+ assert.equal(g.boss.r,38)
+ assert.deepEqual(g.boss,before)
+ g.advance(24.55)
+ assert.deepEqual(motion(g),pose)
+ g.hurt(g.boss,9999)
+ g.advance(24.62)
+ assert.ok(motion(g).hit>0)
+ g.advance(25)
+ assert.equal(motion(g).hit,0)
+ const end=new SyncBattle('boss',finaleStart)
+ end.hurt(end.boss,2660)
+ end.advance(finaleStart+.2)
+ const fade=motion(end)
+ assert.ok(fade.alpha>0&&fade.alpha<1)
+ for(const key of ['strike','kick','bass','drop','hit'])assert.equal(fade[key],0)
+ end.advance(finaleStart+.6)
+ assert.equal(motion(end).alpha,0)
 })
