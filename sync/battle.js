@@ -21,15 +21,17 @@ const scene={
 }
 export class SyncBattle extends Battle{
  constructor(track,seconds=0,{offset=0,training=false,survival=false,layer='all',power=cfg.startPower,
-   preset,shortFinale=false,life=cfg.lives,uses,carry,hero=syncMio,hooks={},event=()=>{}}={}){
+   preset,shortFinale=false,life,uses,carry,hero=syncMio,hooks={},event=()=>{}}={}){
    super(event,scene,carry?.hero??hero,{hooks})
    this.shortFinale=shortFinale
    this.difficulty=profile(preset)
    this.chart=eventsFor(track,this.difficulty)
    this.track=track;this.song=songs[track]
    this.training=training;this.offset=offset
-   this.life=carry?.life??Math.max(1,Math.min(practiceLimits.lives,Math.floor(life)))
-   this.bombs=carry?.bombs??Math.max(0,Math.min(practiceLimits.uses,Math.floor(uses??this.hero.ultimate.uses)))
+   const {resources}=this.difficulty
+   const startingUses=this.hero.ultimate===syncMio.ultimate?resources.bombs:this.hero.ultimate.uses
+   this.life=carry?.life??Math.max(1,Math.min(practiceLimits.lives,Math.floor(life??resources.lives)))
+   this.bombs=carry?.bombs??Math.max(0,Math.min(practiceLimits.uses,Math.floor(uses??startingUses)))
    this.survival=survival;this.layer=layer;this.trace=new Trace()
    this.act=-1;this.laneAt=-50;this.outro=null;this.startedAt=seconds
    this.epoch=0;this.reprises=0;this.defeated=false;this.rest=false
@@ -63,6 +65,7 @@ export class SyncBattle extends Battle{
      this.player.inv=60
    }
  }
+ get earnedUltimate(){return this.breaks>0&&this.breaks%this.difficulty.resources.breakEvery===0}
  get clock(){return this.time/60}
  get boss(){return this.track==='boss'?this.enemies[0]:null}
  enter(i){
@@ -148,7 +151,7 @@ export class SyncBattle extends Battle{
      this.broken=true;this.breaks++;this.breakAt=this.clock
      this.score+=cfg.breakScore;this.burst(e,1,32);this.event('upgrade')
      this.gain(0,cfg.breakPower)
-     if(this.breaks%cfg.breakEvery===0)this.bombs++
+     if(this.earnedUltimate)this.bombs++
      if(this.part===6)this.release()
    }
  }

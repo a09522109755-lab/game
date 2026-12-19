@@ -26,10 +26,18 @@ $('portrait').onchange=async e=>{
    $('artState').textContent='已載入本機立繪。重新整理網頁即可移除。'
  }catch{$('artState').textContent='無法讀取，請選擇 PNG、WebP 或 JPEG。'}
 }
+function practiceResources(){
+ return presets[$('preset').value].resources
+}
+$('preset').onchange=()=>{
+ const {lives,bombs}=practiceResources()
+ $('lives').value=lives
+ $('uses').value=bombs
+}
 function practice(){
  const n=(id,fallback)=>$(id).value===''?fallback:+$(id).value
  return {shortFinale:$('shortFinale').checked,layer:$('layer').value,survival:$('survival').checked,debug:$('debug').checked,
-   life:n('lives',cfg.lives),uses:n('uses',cfg.bombs),power:n('initial',cfg.startPower),preset:$('preset').value}
+   life:n('lives',practiceResources().lives),uses:n('uses',practiceResources().bombs),power:n('initial',cfg.startPower),preset:$('preset').value}
 }
 function inspect(enabled){
  debug=enabled
@@ -248,8 +256,8 @@ function editor(){
  const options=run?attempt.opts:{}
  $('preset').value=options.preset??defaultPreset
  $('shortFinale').checked=!!options.shortFinale
- $('lives').value=options.life??cfg.lives
- $('uses').value=options.uses??cfg.bombs
+ $('lives').value=options.life??practiceResources().lives
+ $('uses').value=options.uses??practiceResources().bombs
  $('initial').value=options.power??cfg.startPower
  $('debug').checked=run?debug:false
  chooseTrack(run?(run.boss?localTime(transport.position):transport.position):0)

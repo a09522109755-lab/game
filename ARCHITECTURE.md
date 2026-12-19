@@ -77,7 +77,7 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 - ceremony.js 負責面具、狐火、月光與九尾剪影。第 300 幀觸發 climax，顯示終式名稱。第 373 幀換成最終精靈，最後 17 幀淡入戰場。第 390 幀解除鎖定。
 - 音樂沿用原 Boss 主題材料，前三式為 108、128、152 BPM，終式為 180 BPM。music.js 預解碼下一首曲子，第三式同時預解碼鈴聲與終式。解放期間暫停會同步凍結當前音軌的播放位置。更動 downbeat 時應同步調整 music/wedding.py 的單次音軌。
 
-## 第二關 3.4 音樂戰
+## 第二關 3.3E+1 音樂戰
 
 第二關保留獨立建置、共用 Battle 與角色程式。第一關的 src、素材、關卡入口和存檔未更動。
 
@@ -90,7 +90,7 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 
 ### 破防與重奏
 
-前六段歸零後等待下一個 section 事件，3.3 與 3.4 當段保留弱鼓環與兩對旋律彈，3.2 預設只保留弱鼓環。第七段只初始化一次 HP。爆發、激戰與決勝為同一段內的 act 事件，共用傷害進度。未擊破時 AudioBufferSourceNode 在樣本層循環決勝段，無須等待下一個畫面再啟動音源。開發者生存比較仍可在第一輪末端存活過關。
+前六段歸零後等待下一個 section 事件，3.3E+1 保留 11 顆鼓環及三對旋律彈，3.3E 與 3.4 保留較小的鼓環與兩對旋律彈，3.2 預設只保留弱鼓環。第七段只初始化一次 HP。爆發、激戰與決勝為同一段內的 act 事件，共用傷害進度。未擊破時 AudioBufferSourceNode 在樣本層循環決勝段，無須等待下一個畫面再啟動音源。開發者生存比較仍可在第一輪末端存活過關。
 
 ### 終式時鐘與尾聲
 
@@ -117,6 +117,11 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 
 ### 難度與譜面
 
-`sync/difficulty.js` 以 standard（3.4 標準）作為 defaultPreset，保留 original、tuned、hard 供比較。主攻起音、休止和分段血量共用，`sync/timeline.js` 為各自的終式彈列預建獨立事件表。每局以自身 Cursor 讀取，切換預設不修改正在播放的譜面。詳見 [平衡紀錄](BALANCE.md)。
+`sync/difficulty.js` 以 encore（3.3E+1）作為 defaultPreset。它繼承 tuned（3.3E）的樂句、交錯和通道列間隔，另保留 original、standard、hard 供比較。主攻起音、休止和分段血量共用，`sync/timeline.js` 為各自的終式彈列預建獨立事件表。每局以自身 Cursor 讀取，切換預設不修改正在播放的譜面。詳見 [平衡紀錄](BALANCE.md)。
 
 正式入口共用第七段 2,660 HP。T 面板透過 practice() 傳入 shortFinale，只有本次跳段與重試使用。SyncBattle.enter 在第七段進場才覆寫該局的血量與上限，數值來自 practiceLimits.shortHP（380）。不修改共用的歌曲資料、分段時刻或本機存檔。
+
+
+3.3E+1 的 resources 設定包含開場生命、必殺和補充間隔。T 面板選擇難度時同步填入初值，允許手動覆寫。連戰時優先取交接快照。SyncBattle.earnedUltimate 由累計擊破數及所選難度計算，實際獎勵與 HUD 提示共用同一判斷，漏破不計次。
+
+戰鬥小圖在載入時建立獨立輪廓光畫布。Canvas 恢復後從同一張透明圖重建。出生後前 15 幀的無傷敵彈在 Boss 中心附近漸亮，進入傷害判定時完全不透明。擊中半徑與音樂時鐘不依賴繪圖狀態。

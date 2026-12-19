@@ -107,16 +107,21 @@ export function cue(g,e){
  }else if(type==='snare'){
    const n=g.act>0?5:road?3:cfg.snare.counts[g.part]
    const aim=at-g.aimAt<.4?g.angle:Math.atan2(g.player.y-p.y,g.player.x-p.x)
-   for(let j=0;j<n;j++)
-     g.fire(p,aim+(j-(n-1)/2)*cfg.snare.spread,cfg.snare.speed,amber)
+   // Keep the telegraphed centre straight. Only the two outer shots peel
+   // away in the late phrases, leaving the inner lanes open.
+   for(let j=0;j<n;j++){
+     const offset=j-(n-1)/2
+     const edge=!road&&g.part>=3&&Math.abs(offset)===(n-1)/2
+     g.fire(p,aim+offset*cfg.snare.spread,cfg.snare.speed,amber,edge?Math.sign(offset)*(d.fanCurve??0):0)
+   }
  }else if(type==='sub'){
    for(const s of [-1,1])g.fire(p,pi/2+s*(.29+.095*Math.sin(at)+(road?0:d.subSpread*Math.cos(at*1.2))),cfg.sub.speed,orb,s*.00065)
  }else if(type==='melody'){
    const {speed,curve}=cfg.melody
-   const pairs=g.broken?d.brokenPairs:cfg.melody.pairs
+   const weave=!road&&!g.broken&&g.part>=3&&g.part!==5
+   const pairs=g.broken?d.brokenPairs:weave&&d.weavePairs?d.weavePairs:cfg.melody.pairs
    for(const s of [-1,1])for(let j=0;j<pairs;j++){
      const bend=curve*s*(i%2?1:-1)
-     const weave=!road&&!g.broken&&g.part>=3&&g.part!==5
      g.fire(p,pi/2+s*(.15+j*.16),(speed+j*.13)*(weave?d.curveSpeed:1),
        s===1?jade:lilac,bend,0,weave?-Math.sign(bend)*d.reverse:0)
    }

@@ -128,7 +128,12 @@ export function draw(c,g){
  c.globalAlpha=1
  for(let i=0;i<g.bullets.n;i++){
    const b=g.bullets.items[i],im=balls[b.c]
-   if(b.age<=balance.harmlessFrames)c.globalAlpha=.28+b.age*.044
+   if(b.age<=balance.harmlessFrames){
+     // Avoid an opaque stack of newborn orbs over the instrument.
+     // All damaging bullets still render at full opacity above the boss.
+     const atBoss=g.boss&&Math.hypot(b.x-g.boss.x,b.y-g.boss.y)<42
+     c.globalAlpha=atBoss?.1+.86*(b.age/balance.harmlessFrames)**2:.28+b.age*.044
+   }
    if(b.turnAt&&b.age<b.turnAt)ghostWarning(c,b)
    c.drawImage(im,Math.round(b.x)-im.width/2,Math.round(b.y)-im.height/2)
    if(b.age<=balance.harmlessFrames)c.globalAlpha=1
@@ -158,7 +163,7 @@ export function draw(c,g){
    // The final act and its announcement are drawn behind the bullets.
  }else if(t-g.breakAt<1.25&&g.broken){
    c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
-   text(c,'擊 破　+ 6,000'+(g.breaks%2===0?'　◆ 必殺 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
+   text(c,'擊 破　+ 6,000'+(g.earnedUltimate?'　◆ 必殺 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
  }else if(g.upgrade>0){
    text(c,'火 力 提 升　Lv. '+g.level,280,240,20,'#92ffde')
  }else if(t-start[0]<1.55&&!g.effects.ultimate){

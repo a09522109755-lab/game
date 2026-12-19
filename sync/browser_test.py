@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 parser.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
+parser.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root / 'dist'))
@@ -28,13 +29,14 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss',survival=False,layer='all',preset='standard',loadout=(7,4,20),short=False):
+    def jump(t,track='boss',survival=False,layer='all',preset='encore',loadout=None,short=False):
         page.keyboard.press('t')
         page.select_option('#which',track)
         page.select_option('#preset',preset)
         page.locator('#shortFinale').set_checked(short)
-        for field,value in zip(('lives','uses','initial'),loadout):
-            page.locator('#'+field).fill(str(value))
+        if loadout:
+            for field,value in zip(('lives','uses','initial'),loadout):
+                page.locator('#'+field).fill(str(value))
         page.locator('#seconds').fill(str(t))
         page.locator('#training').check()
         page.locator('#survival').set_checked(survival)
@@ -43,7 +45,73 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_function("!document.querySelector('#panel').open")
         page.wait_for_timeout(300)
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
-    if args.finale:
+    if args.screenshots:
+        # Real browser captures of the offline build. Compare the visible playfield
+        # to the checked-in sprite, including after a natural arrival transition.
+        import base64
+        folder = args.screenshots
+        folder.mkdir(exist_ok=True, parents=True)
+        page.set_viewport_size({'width': 980, 'height': 800})
+        def capture(name):
+            page.screenshot(path=str(folder / (name+'.png')))
+            print(name, page.locator('#timer').text_content())
+        def verify_sprite():
+            png = base64.b64encode((root/'sync/shamisen-sprite.png').read_bytes()).decode()
+            match = page.evaluate("""async png => {
+              const im=new Image()
+              im.src='data:image/png;base64,'+png
+              await im.decode()
+              const ref=document.createElement('canvas')
+              ref.width=ref.height=130
+              const c=ref.getContext('2d')
+              c.imageSmoothingQuality='high'
+              c.drawImage(im,0,0,130,130)
+              const pixels=c.getImageData(0,0,130,130).data
+              const field=document.querySelector('#field canvas').getContext('2d')
+              const frame=field.getImageData(0,0,560,800).data
+              // Allow 20 colour levels per channel on average for hit flashes
+              // and differences between GPU and CPU image resampling.
+              const samples=[]
+              for(let y=1;y<130;y+=4)for(let x=1;x<130;x+=4){
+                const i=(y*130+x)*4
+                if(pixels[i+3]>250)samples.push([i,(y*560+x)*4])
+              }
+              if(samples.length<100)return 0
+              let best=0
+              for(let y=53;y<=104;y++)for(let x=200;x<=258;x++){
+                let count=0
+                for(const [a,b] of samples){
+                  const k=b+4*(x+560*y)
+                  if(Math.abs(pixels[a]-frame[k])+Math.abs(pixels[a+1]-frame[k+1])+
+                     Math.abs(pixels[a+2]-frame[k+2])<60)count++
+                }
+                best=Math.max(count,best)
+              }
+              return best/samples.length
+            }""",png)
+            print('Visible sprite match', match)
+            assert match>.85
+        page.click('#boss')
+        page.wait_for_selector('#game:visible')
+        page.wait_for_timeout(150)
+        capture('idle')
+        verify_sprite()
+        assert page.locator('#life').text_content()=='♥♥♥♥♥'
+        assert page.locator('#bombs').text_content()=='◆◆◆'
+        page.wait_for_timeout(2450)
+        capture('battle')
+        jump(59.3,'stage')
+        page.wait_for_selector('#skip:visible')
+        page.wait_for_timeout(3850)
+        capture('arrival')
+        page.wait_for_selector('#skip',state='hidden')
+        page.wait_for_function("starts.at(-1)[0]>200")
+        page.wait_for_timeout(120)
+        verify_sprite()
+        for name,t in [('pluck',1.65),('kick',24.30),('suite',116.15),('finale',206.3)]:
+            jump(t)
+            capture(name)
+    elif args.finale:
         page.evaluate('''() => {
           window.hpText='';
           const draw=CanvasRenderingContext2D.prototype.fillText;
@@ -62,7 +130,14 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert abs(page.evaluate('starts[1][2]')-175.05)<.001
         page.keyboard.down('Shift')
         page.wait_for_function("hpText.includes('/ 2660')",timeout=12000)
-        page.wait_for_function("starts.length===3 && starts[2][0]===4.5",timeout=65000)
+        # Standing still for the entire finale is lethal with five lives.
+        # Use the three starting casts against the first two acts and the gates.
+        for elapsed in (11, 19, 28):
+            page.wait_for_function("t=>src.context.getOutputTimestamp().contextTime-starts[1][1]>=t",
+                                   arg=elapsed,timeout=15000)
+            page.keyboard.press('x')
+            page.wait_for_function("document.querySelector('#skillTime').textContent.includes('千櫻結界')")
+        page.wait_for_function("starts.length===3 && starts[2][0]===4.5",timeout=35000)
         page.wait_for_timeout(1000)
         page.keyboard.press('Escape')
         frozen=page.locator('#timer').text_content()
@@ -102,7 +177,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.keyboard.press('x')
         skill=page.locator('#skillTime')
         uses=page.locator('#bombs')
-        assert len(uses.text_content())==3 and '千櫻結界' in skill.text_content()
+        assert len(uses.text_content())==2 and '千櫻結界' in skill.text_content()
         page.wait_for_timeout(1050)
         page.keyboard.press('Escape')
         timer=page.locator('#timer')
@@ -115,14 +190,19 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_function("!document.querySelector('#skillTime').textContent")
         page.keyboard.press('x')
         page.wait_for_timeout(150)
-        assert len(uses.text_content())==2
+        assert len(uses.text_content())==1
         page.keyboard.press('Escape')
         page.locator('#actions button').nth(1).click()
         page.wait_for_timeout(350)
         assert page.evaluate('starts.at(-1)[2]')==0
-        assert not skill.text_content() and len(uses.text_content())==4
+        assert not skill.text_content() and len(uses.text_content())==3
         page.keyboard.press('t')
-        assert page.input_value('#preset')=='standard'
+        assert page.input_value('#preset')=='encore'
+        assert page.input_value('#lives')=='5' and page.input_value('#uses')=='3'
+        page.select_option('#preset','tuned')
+        assert page.input_value('#lives')=='7' and page.input_value('#uses')=='4'
+        page.select_option('#preset','encore')
+        assert page.input_value('#lives')=='5' and page.input_value('#uses')=='3'
         assert not page.locator('#shortFinale').is_checked()
         page.locator('#offset').fill('50')
         page.keyboard.press('Escape')
@@ -143,7 +223,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         jump(24.1,layer='hat')
         page.wait_for_timeout(950)
         assert '峰值 0' in page.locator('#counts').text_content()
-        for preset,count in [('original',16),('tuned',18),('standard',18),('hard',20)]:
+        for preset,count in [('original',16),('tuned',18),('standard',18),('hard',20),('encore',21)]:
             jump(24.1,layer='kick',preset=preset)
             page.wait_for_timeout(900)
             assert f'峰值 {count}' in page.locator('#counts').text_content()

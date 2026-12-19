@@ -56,7 +56,7 @@ test('all seven seek points rebuild the phrase without free rewards',()=>{
    assert.equal(g.score,0);assert.equal(g.breaks,0)
    assert.equal(g.boss.hp,g.boss.max)
    assert.equal(g.shots.n,0)
-   assert.equal(g.life,7)
+   assert.equal(g.life,5)
  }
  const g=new SyncBattle('boss',122)
  assert.ok(g.bullets.n>0)
@@ -88,7 +88,7 @@ test('huge damage earns a single break per phrase and cannot skip the finale',()
    if(i===185*60)assert.ok(g.defeated&&g.bullets.n===0)
  }
  assert.deepEqual(phases,[0,1,2,3,4,5,6])
- assert.equal(g.bombs,7);assert.equal(g.breaks,7)
+ assert.equal(g.bombs,5);assert.equal(g.breaks,7)
  g.complete();assert.ok(!g.won)
  g.advance(g.outro.end)
  g.complete()
@@ -107,9 +107,9 @@ test('energy balls use larger hit radius, previews cannot hit, bombs clear',()=>
    const g=new SyncBattle('boss')
    g.fire({x:290,y:674},0,0,c)
    for(let i=0;i<15;i++)g.incoming()
-   assert.equal(g.life,7)
+   assert.equal(g.life,5)
    g.incoming()
-   assert.equal(g.life,c===5?6:7)
+   assert.equal(g.life,c===5?4:5)
    assert.equal(g.graze,c===5?0:1)
    assert.ok(g.bomb())
    assert.equal(g.bullets.n,0)
@@ -187,8 +187,11 @@ test('first pass ending with HP neither kills the boss nor clears the field',()=
 })
 test('survival is opt-in and completes without damaging the final bar',()=>{
  const g=new SyncBattle('boss',189,{survival:true})
- g.advance(g.song.duration);g.complete()
- assert.ok(g.won&&g.boss.hp>0);assert.equal(g.reprises,0)
+ g.hero.fire=()=>{}
+ for(let i=g.time;i<g.song.duration*60;i+=6)
+   g.advance(Math.min(g.song.duration,(i+6)/60),choose(g))
+ g.complete()
+ assert.ok(g.won&&g.boss.hp===g.boss.max);assert.equal(g.reprises,0)
 })
 test('onset priority reserves drops, silence and visual-only markers',()=>{
  for(const [id,chart] of Object.entries(charts)){
@@ -226,7 +229,7 @@ test('trace samples real dispatch time and a rolling second, not ideal chart tim
  g.advance(24.57)
  const e=g.trace.attack
  assert.equal(e.scheduled,24.495);assert.equal(e.actual,24.57)
- assert.equal(e.n,18);assert.equal(g.trace.rate,18);assert.equal(g.trace.peak,18)
+ assert.equal(e.n,21);assert.equal(g.trace.rate,21);assert.equal(g.trace.peak,21)
  g.advance(25.56);assert.equal(g.trace.rate,0)
  assert.ok(g.bullets.n>0)
 })
@@ -303,7 +306,7 @@ test('X consumes once, blocks repeats, freezes without audio and expires cleanly
  g.fire({x:280,y:250},1,2,1)
  assert.equal(g.bomb(),true);assert.equal(g.bullets.n,0)
  const cast=g.effects.ultimate
- assert.equal(g.bomb(),false);assert.equal(g.bombs,3)
+ assert.equal(g.bomb(),false);assert.equal(g.bombs,2)
  g.advance(.7)
  assert.equal(cast.age,42)
  assert.equal(cast.remaining,300)
@@ -332,7 +335,7 @@ test('interception turns real enemy bullets into tracking damage up to the limit
  assert.equal(before-e.hp,u.limit*u.damage)
  assert.equal(g.effects.ultimate.petals.n,0)
  g.fire(g.player,1,0,0);g.advance(2.4)
- assert.equal(g.life,6)
+ assert.equal(g.life,4)
  assert.ok(g.effects.ultimate)
 })
 test('death and victory remove active effects; depleted practice loadout cannot cast',()=>{
@@ -346,11 +349,11 @@ test('death and victory remove active effects; depleted practice loadout cannot 
  end.bomb();end.hurt(end.boss,10000)
  assert.equal(end.effects.ultimate,null)
  const fresh=new SyncBattle('boss',125)
- assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,4)
+ assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,3)
 })
-test('four profiles share cue times and preserve the original pre-finale suite',()=>{
+test('five profiles share cue times and preserve the original pre-finale suite',()=>{
  const totals=[]
- for(const preset of ['original','tuned','standard','hard']){
+ for(const preset of ['original','tuned','standard','hard','encore']){
    const g=new SyncBattle('boss',0,{preset,training:true})
    g.hero.fire=()=>{}
    const hits=g.chart.filter(e=>e.role==='primary')
@@ -363,8 +366,9 @@ test('four profiles share cue times and preserve the original pre-finale suite',
    }
    totals.push([g.trace.total,g.trace.peak,suite])
  }
- assert.equal(totals[0][2],579)
- for(let i=1;i<totals.length;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
+ assert.deepEqual(totals.slice(0,4),[[2018,116,579],[2262,136,645],[2291,140,649],[2480,160,699]])
+ assert.ok(totals[4][2]>totals[1][2])
+ for(let i=1;i<4;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
  console.log('profiles [total,peak,suite]',totals)
 })
 test('one continuous run from the grove to the finale settles rewards once',()=>{
@@ -390,7 +394,7 @@ test('one continuous run from the grove to the finale settles rewards once',()=>
 })
 test('late rings pressure stationary lanes without making a no-X escape impossible',()=>{
  const contacts=[]
- for(const preset of ['original','tuned','standard','hard']){
+ for(const preset of ['original','tuned','standard','hard','encore']){
    let sum=0
    for(const x of [180,230,280,330,380]){
      const g=new SyncBattle('boss',0,{preset,training:true})
@@ -430,7 +434,7 @@ test('finale attack pressure increases across the three acts; gates always lead 
 test('effective finale time rewards leveled fire and timed petal counters',()=>{
  function time(power,x){
    const g=new SyncBattle('boss',finaleStart,{power})
-   const xs=[7,14,23,29,36]
+   const xs=[7,14,23]
    let keys={}
    for(let tick=0;tick<60*80&&!g.over&&!g.defeated;tick++){
      if(tick%6===0)keys=choose(g)
@@ -487,13 +491,13 @@ test('sample loop, pause and coda resume share the audible clock and do not laye
  assert.equal(clock.position,clock.end)
 })
 
-test('standard keeps the full 2660 HP finale independent of short developer trials',()=>{
+test('3.3E+1 keeps the full 2660 HP finale independent of short developer trials',()=>{
  const trial=new SyncBattle('boss',175.05,{shortFinale:true})
  assert.equal(trial.boss.max,260)
  trial.advance(finaleStart)
  assert.equal(trial.boss.max,380)
  const normal=new SyncBattle('boss',finaleStart)
- assert.equal(normal.difficulty,presets.standard)
+ assert.equal(normal.difficulty,presets.encore)
  assert.equal(normal.chart,charts.boss)
  for(const preset of [undefined,...Object.keys(presets)]){
    const g=new SyncBattle('boss',finaleStart,{preset})
@@ -535,4 +539,48 @@ test('sprite reacts to audio cues and defeat without moving the hit circle',()=>
  for(const key of ['strike','kick','bass','drop','hit'])assert.equal(fade[key],0)
  end.advance(finaleStart+.6)
  assert.equal(motion(end).alpha,0)
+})
+
+
+test('resources and the HUD reward depend on actual breaks, not phase boundaries',()=>{
+ for(const preset of Object.keys(presets)){
+   const active=preset==='encore'
+   const g=new SyncBattle('boss',0,{preset,training:true})
+   const uses=active?3:4,step=active?3:2
+   assert.equal(g.life,active?5:7)
+   assert.equal(g.bombs,uses)
+   g.hero.fire=()=>{}
+   for(const i of [0,2,3,4,5,6]){
+     g.advance(songs.boss.parts[i][0]+.1)
+     g.hurt(g.boss,g.boss.max)
+     g.hurt(g.boss,1)
+     assert.equal(g.bombs,uses+Math.floor(g.breaks/step))
+     assert.equal(g.earnedUltimate,g.breaks%step===0)
+   }
+   assert.equal(g.breaks,6)
+ }
+})
+test('3.3E+1 preserves the entire 3.3E score and increases primary fire by about 15%',()=>{
+ function measure(preset,broken){
+   const g=new SyncBattle('boss',0,{preset,training:true})
+   g.hero.fire=()=>{}
+   let primary=0
+   const dispatch=g.dispatch
+   g.dispatch=e=>{
+     const before=g.trace.total
+     dispatch(e)
+     if(broken&&e.type==='section'&&e.i<6)g.hurt(g.boss,g.boss.max)
+     if(e.role==='primary')primary+=g.trace.total-before
+   }
+   if(broken)g.hurt(g.boss,g.boss.max)
+   g.advance(broken?finaleStart-.02:endAt)
+   return {primary,chart:g.chart}
+ }
+ const base=measure('tuned',false),plus=measure('encore',false)
+ assert.deepEqual(plus.chart,base.chart)
+ const ratio=plus.primary/base.primary
+ assert.ok(ratio>1.14&&ratio<1.16)
+ const oldBreak=measure('tuned',true),newBreak=measure('encore',true)
+ assert.ok(newBreak.primary>oldBreak.primary)
+ console.log('primary',base.primary,plus.primary,'broken (1–6)',oldBreak.primary,newBreak.primary)
 })

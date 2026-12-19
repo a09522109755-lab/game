@@ -1,10 +1,11 @@
+import {balance} from './difficulty.js'
 import {mio} from '../src/characters/mio.js'
 import {Pool,distance} from '../src/battle.js'
 
 // One profile per playable character. Battle.activate owns consumption and locking.
 // Timings are simulated frames, never browser timers.
 export const senka={
- name:'花符・千櫻結界',portrait:'mio',cutin:'sakura',vfx:'sakura',uses:4,
+ name:'花符・千櫻結界',portrait:'mio',cutin:'sakura',vfx:'sakura',uses:balance.bombs,
  intro:42,duration:300,protection:48,range:89,limit:16,damage:4,speed:10,
  sound:[[659,.35,880],[988,.39,1175],[1319,.58,1760]],
  activate(g){

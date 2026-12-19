@@ -19,11 +19,29 @@ async function load(key,url){
 // for every flash and accent. Positions below use this centered 130 px grid.
 const sprite=document.createElement('canvas')
 sprite.width=sprite.height=spriteSize
+// Cache a narrow rim behind dark hair and sleeves. Keep the original
+// transparent pixels and the string anchors on the same 130 px grid.
+const rim=document.createElement('canvas')
+rim.width=rim.height=spriteSize+16
 async function loadSprite(){
  const im=new Image();im.src=battle;await im.decode()
  const c=sprite.getContext('2d')
  c.imageSmoothingQuality='high'
- c.drawImage(im,0,0,spriteSize,spriteSize)
+ const draw=()=>{
+   c.clearRect(0,0,spriteSize,spriteSize)
+   c.drawImage(im,0,0,spriteSize,spriteSize)
+   const r=rim.getContext('2d')
+   r.clearRect(0,0,rim.width,rim.height)
+   r.shadowBlur=4;r.shadowColor='#ffcf8f'
+   r.drawImage(sprite,8,8)
+   r.globalCompositeOperation='destination-out'
+   r.shadowBlur=0;r.shadowColor='transparent'
+   r.drawImage(sprite,8,8)
+   r.globalCompositeOperation='source-over'
+ }
+ draw()
+ sprite.addEventListener('contextrestored',draw)
+ rim.addEventListener('contextrestored',draw)
 }
 export const ready=Promise.all([loadSprite(),
  ...Object.entries(poses).filter(([,url])=>url).map(([key,url])=>load(key,url))])
@@ -87,8 +105,10 @@ export function bossSprite(c,g,e){
    c.translate(Math.round(e.x)+m.x,Math.round(e.y)+m.y)
    aura(c,m)
    c.rotate(m.angle);c.imageSmoothingEnabled=false
-   c.globalAlpha=m.alpha
    const half=spriteSize/2
+   c.globalAlpha=m.alpha*.82
+   c.drawImage(rim,-half-8,-half-8)
+   c.globalAlpha=m.alpha
    c.drawImage(sprite,-half,-half)
    if(m.strike)strings(c,m,t)
    if(!g.defeated&&(m.kick||m.hit||m.drop||e.flash)){
