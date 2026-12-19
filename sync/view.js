@@ -1,5 +1,5 @@
 import {announce,actView,fallingLights,phaseInfo} from './finale-view.js'
-import {resonance,telegraph} from './resonance.js'
+import {resonance,telegraph,stageImpulse} from './resonance.js'
 import {balance} from './difficulty.js'
 import {createViews} from '../src/characters/views.js'
 import {bossSprite,ready as artReady} from './boss-art.js'
@@ -31,7 +31,7 @@ function sprite(c,im,x,y,w,angle=0){
  c.save();c.translate(x,y);c.rotate(angle);c.drawImage(im,-w/2,-w/2,w,w);c.restore()
 }
 const views=createViews({stamp,glow,circle,sprite,W,H})
-const colors=['#ff2559','#ffa930','#18e5bd','#b46bff','#78d2ff','#ff3754']
+const colors=['#ff2559','#ffa930','#18e5bd','#b46bff','#78d2ff','#ff3754','#ff5282','#61ddff','#af94ff']
 const balls=colors.map((col,i)=>{
  const r=i===5?29:i===4?10:13
  return stamp(r*2,r*2,c=>{
@@ -39,6 +39,16 @@ const balls=colors.map((col,i)=>{
    if(i===5)circle(c,0,0,18,'#ffdf87',1.5)
  })
 })
+// Slim jewel notes leave negative space between adjacent string runs.
+// Cache 24 bearings so a dense solo never needs hundreds of canvas rotations.
+const notes=colors.slice(6).map(col=>Array.from({length:24},(_,j)=>stamp(20,20,c=>{
+ c.rotate(j*tau/24)
+ c.beginPath();c.moveTo(-8,0);c.quadraticCurveTo(-1,-6.6,5,0)
+ c.quadraticCurveTo(-1,6.6,-8,0);c.closePath()
+ c.strokeStyle='#120a28';c.lineWidth=3;c.stroke()
+ c.fillStyle=col;c.fill();c.strokeStyle=col;c.lineWidth=1.2;c.stroke()
+ c.fillStyle='#fff6e7';c.beginPath();c.ellipse(.3,0,3.1,1.45,0,0,tau);c.fill()
+})))
 const gold=stamp(310,310,c=>glow(c,155,[[0,'#ff6949a8'],[.55,'#f94f4b42'],[1,'#fb284900']]))
 const dark=stamp(W,H,c=>{
  c.imageSmoothingEnabled=true
@@ -72,6 +82,27 @@ function ghostWarning(c,b){
  c.strokeStyle='#ffe59d';c.lineWidth=1.6
  c.beginPath();c.moveTo(9,-3);c.lineTo(15,0);c.lineTo(9,3);c.stroke();c.restore()
 }
+function drawNotes(c,g,behind){
+ const boss=g.boss,split=boss&&!g.defeated&&g.player.y>290
+ if(behind&&!split)return
+ for(let i=0;i<g.bullets.n;i++){
+   const b=g.bullets.items[i]
+   // Preserve the face and fingerwork during a burst. When the player
+   // approaches, the entire bullet field returns to the foreground.
+   const near=!!split&&Math.abs(b.x-boss.x)<72&&Math.abs(b.y-boss.y)<72
+   if(near!==behind)continue
+   const im=b.c<6?balls[b.c]:notes[b.c-6][(24+Math.round(Math.atan2(b.vy,b.vx)*24/tau))%24]
+   if(b.age<=balance.harmlessFrames){
+     // Avoid an opaque stack of newborn orbs over the instrument.
+     // All damaging bullets still render at full opacity above the boss.
+     const atBoss=g.boss&&Math.hypot(b.x-g.boss.x,b.y-g.boss.y)<42
+     c.globalAlpha=atBoss?.1+.86*(b.age/balance.harmlessFrames)**2:.28+b.age*.044
+   }
+   if(b.turnAt&&b.age<b.turnAt&&b.turnAt-b.age<=24)ghostWarning(c,b)
+   c.drawImage(im,Math.round(b.x)-im.width/2,Math.round(b.y)-im.height/2)
+   if(b.age<=balance.harmlessFrames)c.globalAlpha=1
+ }
+}
 let image
 export function draw(c,g){
  const view=views.get(g.hero.assets),p=g.player,t=g.clock+(g.arrival?.elapsed||0)
@@ -81,7 +112,9 @@ export function draw(c,g){
  const hat=Math.max(0,1-(t-g.lastGlint)*9)
  c.save()
  c.imageSmoothingEnabled=false
- if(image)c.drawImage(image,0,Math.round(-12-11*Math.cos(t*.19)))
+ const age=t-g.accentAt
+ const shock=!g.defeated&&age<.16&&g.accent?.tier===2?Math.sin(age*126)*2*(1-age/.16):0
+ if(image)c.drawImage(image,0,Math.round(-12-10*Math.cos(t*.19)+shock))
  c.drawImage(dark,0,0)
  if(pulse>0||g.part===6){
    c.fillStyle='rgba(235,60,64,'+(.085*pulse+(g.part===6?.11:0))+')'
@@ -105,9 +138,11 @@ export function draw(c,g){
      circle(c,x,96,r+3,'#b4efff45')
    }
  }
+ stageImpulse(c,g,t)
  resonance(c,g)
  if(!g.defeated)telegraph(c,g,circle)
  view.projectiles(c,g)
+ drawNotes(c,g,true)
  for(const e of g.enemies){
    if(e.kind===2){bossSprite(c,g,e);continue}
    const im=lamp,w=54
@@ -126,18 +161,7 @@ export function draw(c,g){
  if(g.boss&&g.part===5)announce(c,g,text)
  ultimateView(c,g,text)
  c.globalAlpha=1
- for(let i=0;i<g.bullets.n;i++){
-   const b=g.bullets.items[i],im=balls[b.c]
-   if(b.age<=balance.harmlessFrames){
-     // Avoid an opaque stack of newborn orbs over the instrument.
-     // All damaging bullets still render at full opacity above the boss.
-     const atBoss=g.boss&&Math.hypot(b.x-g.boss.x,b.y-g.boss.y)<42
-     c.globalAlpha=atBoss?.1+.86*(b.age/balance.harmlessFrames)**2:.28+b.age*.044
-   }
-   if(b.turnAt&&b.age<b.turnAt)ghostWarning(c,b)
-   c.drawImage(im,Math.round(b.x)-im.width/2,Math.round(b.y)-im.height/2)
-   if(b.age<=balance.harmlessFrames)c.globalAlpha=1
- }
+ drawNotes(c,g,false)
  if(p.focus){
    circle(c,p.x,p.y,g.hero.graze,'#fff6be73')
    circle(c,p.x,p.y,4.5,'#10051d',5);circle(c,p.x,p.y,4,'white',2.7);circle(c,p.x,p.y,1.25,'#ff183c',2.5)

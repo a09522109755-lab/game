@@ -1,3 +1,5 @@
+import {accentAt} from './accents.js'
+import {riff,accent,echo} from './strings.js'
 import {balance as cfg} from './difficulty.js'
 const pi=Math.PI,tau=pi*2
 const rose=0,amber=1,jade=2,lilac=3,ice=4,orb=5
@@ -61,6 +63,7 @@ export function cue(g,e){
  if(type==='hat'){g.lastGlint=at;return}
  const road=!g.boss,d=g.difficulty
  const p=g.boss?position(at):{x:i%2?127:433,y:102}
+ if(type==='wind'){g.windAt=at;g.wind=e.mark;return}
  if(type==='charge'){g.charge=at;g.chargeX=p.x;return}
  if(type==='aim'){
    g.aimAt=at;g.aimX=p.x;const lead=road?0:d.aimLead
@@ -68,11 +71,21 @@ export function cue(g,e){
    g.angle=Math.atan2(g.player.y-p.y,target-p.x);return
  }
  if(g.rest||g.resolving||g.defeated)return
+ if(type==='riff'){
+   if(!g.recovering)riff(g,p,i)
+   return
+ }
+ if(type==='echo'){echo(g,p,e.mark);return}
  if(type==='kick')g.lastKick=at
  g.originX=p.x
  if(type==='melody')g.pluck=at
  if(type==='snare')g.snap=at
  if(type==='sub')g.bass=at
+ if(!road&&d.accompaniment&&(type==='kick'||type==='sub')){
+   const mark=accentAt.get(e.at)
+   if(mark)accent(g,p,mark,at)
+ }
+ if(g.recovering)return
  // A broken shield still answers the melody, but loses every secondary layer.
  if(g.broken&&type!=='kick'&&!(type==='melody'&&d.brokenPairs))return
  if(type==='cascade')return curtain(g,i)

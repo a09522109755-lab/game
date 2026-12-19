@@ -15,6 +15,7 @@ export class Trace{
  record(e,actual,n){
    const event={type:e.type,role:e.role,scheduled:e.at,actual,n}
    this.last=event
+   if(e.type==='riff')return
    if(n>0)this.attack=event
    if(e.role!=='visual'||n>0){
      this.recent.unshift(event)

@@ -29,7 +29,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss',survival=False,layer='all',preset='encore',loadout=None,short=False):
+    def jump(t,track='boss',survival=False,layer='all',preset='duet',loadout=None,short=False):
         page.keyboard.press('t')
         page.select_option('#which',track)
         page.select_option('#preset',preset)
@@ -197,11 +197,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert page.evaluate('starts.at(-1)[2]')==0
         assert not skill.text_content() and len(uses.text_content())==3
         page.keyboard.press('t')
-        assert page.input_value('#preset')=='encore'
+        assert page.input_value('#preset')=='duet'
         assert page.input_value('#lives')=='5' and page.input_value('#uses')=='3'
         page.select_option('#preset','tuned')
         assert page.input_value('#lives')=='7' and page.input_value('#uses')=='4'
-        page.select_option('#preset','encore')
+        page.select_option('#preset','duet')
         assert page.input_value('#lives')=='5' and page.input_value('#uses')=='3'
         assert not page.locator('#shortFinale').is_checked()
         page.locator('#offset').fill('50')
@@ -223,7 +223,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         jump(24.1,layer='hat')
         page.wait_for_timeout(950)
         assert '峰值 0' in page.locator('#counts').text_content()
-        for preset,count in [('original',16),('tuned',18),('standard',18),('hard',20),('encore',21)]:
+        for preset,count in [('original',16),('tuned',18),('standard',18),('hard',20),('encore',21),('duet',63)]:
             jump(24.1,layer='kick',preset=preset)
             page.wait_for_timeout(900)
             assert f'峰值 {count}' in page.locator('#counts').text_content()

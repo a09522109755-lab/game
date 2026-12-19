@@ -1,9 +1,10 @@
+import {shapeNames} from './accents.js'
 import {layers} from './timeline.js'
 const put=(key,value)=>{
  const el=document.getElementById(key)
  if(el.textContent!==value)el.textContent=value
 }
-const names={kick:'Kick',snare:'Snare',sub:'Sub',hat:'Hat',melody:'三味線',lane:'通道預警',act:'樂段',cascade:'終奏',bar:'小節',half:'半拍',weak:'弱拍',strong:'重拍',charge:'蓄力',aim:'瞄準',rest:'休止',return:'起奏',warning:'預警',section:'換段',drop:'Drop',resolve:'尾音'}
+const names={wind:'舉撥',echo:'迴響',kick:'Kick',snare:'Snare',sub:'Sub',hat:'Hat',melody:'三味線',lane:'通道預警',act:'樂段',cascade:'終奏',bar:'小節',half:'半拍',weak:'弱拍',strong:'重拍',charge:'蓄力',aim:'瞄準',rest:'休止',return:'起奏',warning:'預警',section:'換段',drop:'Drop',resolve:'尾音'}
 function line(e){
  return [names[e.type],e.scheduled.toFixed(3),'→',e.actual.toFixed(3)].join(' ')
 }
@@ -13,7 +14,9 @@ export function monitor(g,debug){
  const tr=g.trace,e=tr.attack
  const age=e?g.audioAt-e.actual:Infinity
  const [caption,tint]=g.defeated?['終曲擊破　✦　殘響','#ffda80']:
-   g.broken?['破防　・　攻勢減弱','#90f9ce']:
+   g.recovering?['破防　・　喘息','#90f9ce']:
+   g.broken&&!g.rest?[g.difficulty.accompaniment?'破防　・　返奏':'破防　・　攻勢減弱','#90f9ce']:
+   g.clock-g.accentAt<.7?[(g.accent.tier===2?'極拍':'強拍')+'　・　'+shapeNames[g.accent.shape],'#ffb078']:
    g.rest?['休止　・　留意殘彈','#adbfce']:
    age<.65&&cues[e.type]?cues[e.type]:
    g.reprises?['重奏　× '+g.reprises+'　擊破終式','#ffc783']:

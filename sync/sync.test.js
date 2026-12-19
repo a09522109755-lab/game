@@ -1,3 +1,4 @@
+import {accents} from './accents.js'
 import {motion,spriteSize} from './boss-motion.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -136,7 +137,10 @@ test('normal inputs can navigate both full charts without bombs or training',()=
    assert.ok(peak<g.bullets.items.length)
    assert.equal(g.part,g.song.parts.length-1)
    assert.ok(g.resolving)
-   if(id==='boss')assert.ok(g.defeated)
+   if(id==='boss'){
+     assert.ok(g.defeated)
+     if(g.audioAt<g.outro.end)g.advance(g.outro.end)
+   }
    if(g.boss)assert.ok(g.breaks>1)
    else assert.ok(g.kills>10)
    g.complete()
@@ -209,7 +213,7 @@ test('onset priority reserves drops, silence and visual-only markers',()=>{
  }
 })
 test('layer isolation and default beats are non-damaging, optional grid test fires',()=>{
- for(const layer of ['kick','snare','sub','melody','hat','bpm','all']){
+ for(const layer of ['kick','snare','sub','melody','hat','bpm','base','all']){
    const g=new SyncBattle('boss',0,{training:true,layer})
    const events=new Set()
    const drain=g.dispatch
@@ -220,8 +224,8 @@ test('layer isolation and default beats are non-damaging, optional grid test fir
    }
    g.advance(45)
    if(layer==='hat')assert.equal(events.size,0)
-   else if(layer==='all')assert.deepEqual(events,new Set(['kick','sub','snare','melody']))
-   else assert.deepEqual([...events],[layer==='bpm'?'strong':layer])
+   else if(layer==='all')assert.deepEqual(events,new Set(['kick','sub','snare','melody','riff']))
+   else assert.deepEqual([...events],[layer==='bpm'?'strong':layer==='base'?'riff':layer])
  }
 })
 test('trace samples real dispatch time and a rolling second, not ideal chart time',()=>{
@@ -229,7 +233,7 @@ test('trace samples real dispatch time and a rolling second, not ideal chart tim
  g.advance(24.57)
  const e=g.trace.attack
  assert.equal(e.scheduled,24.495);assert.equal(e.actual,24.57)
- assert.equal(e.n,21);assert.equal(g.trace.rate,21);assert.equal(g.trace.peak,21)
+ assert.equal(e.n,63);assert.equal(g.trace.rate,63);assert.equal(g.trace.peak,63)
  g.advance(25.56);assert.equal(g.trace.rate,0)
  assert.ok(g.bullets.n>0)
 })
@@ -250,7 +254,7 @@ test('stress run without breaks keeps the finale passable without pruning the po
  g.clear=()=>{clears++}
  g.advance(g.song.duration)
  assert.equal(clears,0)
- assert.ok(g.trace.peak>=100&&g.trace.peak<230)
+ assert.ok(g.trace.peak>450&&g.trace.peak<700)
  console.log('no-break stress',{peak:g.trace.peak,total:g.trace.total})
 })
 test('a fixed level comparison shows earned Power suppressing later fire',()=>{
@@ -351,9 +355,9 @@ test('death and victory remove active effects; depleted practice loadout cannot 
  const fresh=new SyncBattle('boss',125)
  assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,3)
 })
-test('five profiles share cue times and preserve the original pre-finale suite',()=>{
+test('six profiles share cue times and preserve the original pre-finale suite',()=>{
  const totals=[]
- for(const preset of ['original','tuned','standard','hard','encore']){
+ for(const preset of ['original','tuned','standard','hard','encore','duet']){
    const g=new SyncBattle('boss',0,{preset,training:true})
    g.hero.fire=()=>{}
    const hits=g.chart.filter(e=>e.role==='primary')
@@ -367,7 +371,8 @@ test('five profiles share cue times and preserve the original pre-finale suite',
    totals.push([g.trace.total,g.trace.peak,suite])
  }
  assert.deepEqual(totals.slice(0,4),[[2018,116,579],[2262,136,645],[2291,140,649],[2480,160,699]])
- assert.ok(totals[4][2]>totals[1][2])
+ assert.deepEqual(totals[4],[2545,147,753])
+ assert.ok(totals[5][2]>totals[4][2]*3)
  for(let i=1;i<4;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
  console.log('profiles [total,peak,suite]',totals)
 })
@@ -394,7 +399,7 @@ test('one continuous run from the grove to the finale settles rewards once',()=>
 })
 test('late rings pressure stationary lanes without making a no-X escape impossible',()=>{
  const contacts=[]
- for(const preset of ['original','tuned','standard','hard','encore']){
+ for(const preset of ['original','tuned','standard','hard','encore','duet']){
    let sum=0
    for(const x of [180,230,280,330,380]){
      const g=new SyncBattle('boss',0,{preset,training:true})
@@ -491,13 +496,13 @@ test('sample loop, pause and coda resume share the audible clock and do not laye
  assert.equal(clock.position,clock.end)
 })
 
-test('3.3E+1 keeps the full 2660 HP finale independent of short developer trials',()=>{
+test('3.3E+2 keeps the full 2660 HP finale independent of short developer trials',()=>{
  const trial=new SyncBattle('boss',175.05,{shortFinale:true})
  assert.equal(trial.boss.max,260)
  trial.advance(finaleStart)
  assert.equal(trial.boss.max,380)
  const normal=new SyncBattle('boss',finaleStart)
- assert.equal(normal.difficulty,presets.encore)
+ assert.equal(normal.difficulty,presets.duet)
  assert.equal(normal.chart,charts.boss)
  for(const preset of [undefined,...Object.keys(presets)]){
    const g=new SyncBattle('boss',finaleStart,{preset})
@@ -544,7 +549,7 @@ test('sprite reacts to audio cues and defeat without moving the hit circle',()=>
 
 test('resources and the HUD reward depend on actual breaks, not phase boundaries',()=>{
  for(const preset of Object.keys(presets)){
-   const active=preset==='encore'
+   const active=preset==='encore'||preset==='duet'
    const g=new SyncBattle('boss',0,{preset,training:true})
    const uses=active?3:4,step=active?3:2
    assert.equal(g.life,active?5:7)
@@ -583,4 +588,73 @@ test('3.3E+1 preserves the entire 3.3E score and increases primary fire by about
  const oldBreak=measure('tuned',true),newBreak=measure('encore',true)
  assert.ok(newBreak.primary>oldBreak.primary)
  console.log('primary',base.primary,plus.primary,'broken (1–6)',oldBreak.primary,newBreak.primary)
+})
+
+test('duet keeps the old score, respects every rest and schedules only confirmed accents',()=>{
+ const legacy=new SyncBattle('boss',0,{preset:'encore'}).chart
+ const extra=new Set(['riff','wind','echo'])
+ assert.deepEqual(charts.boss.filter(e=>!extra.has(e.type)),legacy)
+ const marked=charts.boss.filter(e=>e.type==='wind'&&e.at<endAt-.54)
+ assert.deepEqual(marked.map(e=>e.mark),accents)
+ for(const {at,tier} of accents){
+   assert.ok(legacy.some(e=>e.at===at&&['kick','sub'].includes(e.type)))
+   const echo=charts.boss.find(e=>e.type==='echo'&&e.mark.at===at)
+   assert.equal(!!echo,tier===2)
+   if(echo)assert.ok(Math.abs(echo.at-at-.355)<1e-6)
+ }
+ const g=new SyncBattle('boss',0,{training:true})
+ g.hero.fire=()=>{}
+ const dispatch=g.dispatch
+ let riffs=0
+ g.dispatch=e=>{
+   const prior=g.trace.total
+   dispatch(e)
+   if(g.trace.total===prior)return
+   if(e.type==='riff')riffs++
+   const rests=e.at<finaleStart?score.boss.rests:arrangement.rests.map(pair=>pair.map(atSource))
+   assert.ok(!rests.some(([a,b])=>e.at>=a&&e.at<b),e.type+' at '+e.at)
+   assert.ok(!g.rest)
+ }
+ g.advance(endAt+cycle+.4)
+ assert.ok(riffs>650)
+})
+test('break holds new damage for 1.25 seconds, then answers in a lighter side duet',()=>{
+ const full=new SyncBattle('boss',126.5,{training:true})
+ const g=new SyncBattle('boss',126.5,{training:true})
+ for(const b of [full,g])b.hero.fire=()=>{}
+ g.hurt(g.boss,g.boss.hp)
+ assert.ok(g.recovering)
+ g.advance(127.74)
+ assert.equal(g.trace.total,0)
+ const events=new Set(),dispatch=g.dispatch
+ g.dispatch=e=>{
+   const prior=g.trace.total
+   dispatch(e)
+   if(g.trace.total>prior)events.add(e.type)
+ }
+ g.advance(142);full.advance(142)
+ assert.ok(!g.recovering&&g.broken)
+ assert.ok(g.trace.total>150&&g.trace.total<full.trace.total)
+ assert.ok(events.has('riff')&&events.has('kick')&&!events.has('echo'))
+ g.advance(175.08)
+ assert.ok(!g.broken)
+})
+test('strong strokes use painted poses and voice cues once, with silent warm-up and no timer drift',()=>{
+ const calls=[]
+ const g=new SyncBattle('boss',181.95,{training:true,hooks:{voice:x=>calls.push(x)}})
+ assert.equal(motion(g).pose,'solo')
+ assert.equal(calls.length,0)
+ g.advance(182.2);g.advance(182.2)
+ assert.equal(motion(g).pose,'strike')
+ assert.deepEqual(calls.map(x=>x.at),[182.15])
+ assert.ok(motion(g).strike>0)
+ g.advance(182.8)
+ assert.equal(motion(g).pose,'solo')
+ const pos={...g.boss}
+ assert.deepEqual(motion(g),motion(new SyncBattle('boss',182.8)))
+ assert.deepEqual(g.boss,pos)
+ g.hurt(g.boss,9999)
+ assert.equal(motion(g).pose,'bow')
+ g.advance(186)
+ assert.equal(calls.length,1)
 })

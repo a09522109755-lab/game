@@ -68,7 +68,7 @@ export function fallingLights(c,g){
  for(let j=0;j<lights.length;j++){
    const b=lights[j],age=Math.max(0,elapsed-(j%9)*.035),p=clamp(age/1.32)
    c.globalAlpha=1-p
-   c.fillStyle=['#ffb3a9','#ffe28c','#94fff4','#e4beff','#dff4ff','#ffc27e'][b.c]
+   c.fillStyle=['#ffb3a9','#ffe28c','#94fff4','#e4beff','#dff4ff','#ffc27e','#ff9bb9','#8ce7ff','#caaaff'][b.c]
    const x=b.x+Math.sin(j*2.4+p*3)*19*p,y=b.y-p*(50+j%57)
    const r=(b.c===5?13:5)*(1-ease(age/.55))+1.2
    c.beginPath();c.arc(x,y,r,0,tau);c.fill()

@@ -34,7 +34,7 @@ const standard={
  aimLead:15,subSpread:.12,echo:6,
  finale:{...tuned.finale,halfGap:68,sway:52,interval:.195}
 }
-export const defaultPreset='encore'
+export const defaultPreset='duet'
 // 3.3E+1 keeps every cue and gate time from tuned, including the quiet passages.
 const encore={
  ...tuned,label:'3.3E+1 優化',resources:{lives:balance.lives,bombs:balance.bombs,breakEvery:balance.breakEvery},
@@ -42,8 +42,13 @@ const encore={
  aimLead:16,fanCurve:.0011,weavePairs:6,reverse:.011,echo:6,
  finale:{...tuned.finale,halfGap:64,sway:61}
 }
+const duet={
+ ...encore,label:'3.3E+2 雙層演奏',
+ // Frames between tremolo strokes. The sixth section is the original pause.
+ accompaniment:{interval:[16,14,12,14,10,0,10],breath:1.25,lead:.53,echoDelay:.355}
+}
 export const presets={
- encore,original,tuned,standard,
+ duet,encore,original,tuned,standard,
  hard:{...tuned,label:'高難度測試',counts:[12,14,20,20,24,12,26],broken:10,stagger:.68,lateBend:.27,
    curveSpeed:1.17,reverse:.013,aimLead:17,subSpread:.14,echo:7,brokenPairs:3,
    finale:{...tuned.finale,rows:5,halfGap:62,sway:55,interval:.18}}

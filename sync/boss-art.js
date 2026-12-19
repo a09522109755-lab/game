@@ -2,6 +2,7 @@ import portrait from './portrait.png'
 import pluck from './Pluck.png'
 import drop from './Drop.png'
 import defeat from './Defeat.png'
+import performanceArt from './shamisen-performance.png'
 import battle from './shamisen-sprite.png'
 import {motion,spriteSize} from './boss-motion.js'
 
@@ -15,33 +16,57 @@ async function load(key,url){
  im.src=url;await im.decode()
  images[key]=im
 }
-// Rasterize once at field resolution instead of filtering a large image
-// for every flash and accent. Positions below use this centered 130 px grid.
-const sprite=document.createElement('canvas')
-sprite.width=sprite.height=spriteSize
-// Cache a narrow rim behind dark hair and sleeves. Keep the original
-// transparent pixels and the string anchors on the same 130 px grid.
-const rim=document.createElement('canvas')
-rim.width=rim.height=spriteSize+16
-async function loadSprite(){
- const im=new Image();im.src=battle;await im.decode()
- const c=sprite.getContext('2d')
- c.imageSmoothingQuality='high'
- const draw=()=>{
-   c.clearRect(0,0,spriteSize,spriteSize)
-   c.drawImage(im,0,0,spriteSize,spriteSize)
-   const r=rim.getContext('2d')
-   r.clearRect(0,0,rim.width,rim.height)
-   r.shadowBlur=4;r.shadowColor='#ffcf8f'
-   r.drawImage(sprite,8,8)
-   r.globalCompositeOperation='destination-out'
-   r.shadowBlur=0;r.shadowColor='transparent'
-   r.drawImage(sprite,8,8)
-   r.globalCompositeOperation='source-over'
+// Register the bridge, two finger occlusion points and pegbox in the
+// same 130px coordinates as the poses. The sprite sheet has uneven gutters.
+const frames={
+ idle:{box:[0,0,1254,1254],strings:[42,76,82,33,91,23,101,10],pick:[46,70]},
+ lift:{box:[15,0,600,600],strings:[50,69,89,27,95,20,104,10],pick:[45,29]},
+ strike:{box:[640,0,600,600],strings:[50,69,89,27,95,20,104,10],pick:[53,66]},
+ solo:{box:[0,604,630,650],strings:[64,73,89,32,95,24,100,13],pick:[38,5]},
+ bow:{box:[618,604,630,650],strings:[54,65,76,43,84,33,94,15]}
+}
+function sheet(size){
+ const im=document.createElement('canvas')
+ im.width=im.height=size
+ return im
+}
+// Small cyclic sleeve and hem cels are cached at load. The hand, bridge,
+// face and gripping fingers stay on rigid painted keyframes. The loose outer
+// edges move with a delayed wave, pinned where each seam meets the body.
+function cloth(base,phase){
+ const img=sheet(spriteSize),c=img.getContext('2d')
+ c.imageSmoothingEnabled=false
+ const wave=phase*Math.PI/8
+ c.drawImage(base,0,0,130,46,0,0,130,46)
+ for(let y=46;y<130;y+=2){
+   const hem=Math.max(0,Math.min(1,(y-86)/36))
+   const sway=Math.round(hem*(2.6*Math.sin(wave-y*.091)+1.4*Math.sin(wave*2-y*.05)))
+   const drape=Math.sin(Math.PI*Math.min(1,(y-46)/61))
+   const left=Math.round(drape*2.7*Math.sin(wave-y*.065))
+   const right=Math.round(drape*3.4*Math.sin(wave+.8-y*.07))
+   c.drawImage(base,0,y,28,2,sway+left,y,28-left,2)
+   c.drawImage(base,28,y,72,2,28+sway,y,72,2)
+   c.drawImage(base,100,y,30,2,100+sway,y,30+right,2)
  }
- draw()
- sprite.addEventListener('contextrestored',draw)
- rim.addEventListener('contextrestored',draw)
+ return img
+}
+async function loadSprite(){
+ const atlas=new Image(),idle=new Image()
+ atlas.src=performanceArt;idle.src=battle
+ await Promise.all([atlas.decode(),idle.decode()])
+ for(const [key,f] of Object.entries(frames)){
+   const base=sheet(spriteSize),c=base.getContext('2d')
+   c.imageSmoothingQuality='high'
+   c.drawImage(key==='idle'?idle:atlas,...f.box,0,0,130,130)
+   const rim=sheet(146),r=rim.getContext('2d')
+   r.shadowColor='#ffb769';r.shadowBlur=5
+   r.drawImage(base,8,8)
+   // Keep the rim separate from the solid figure and moving fabric.
+   r.globalCompositeOperation='destination-out';r.shadowColor='transparent'
+   r.drawImage(base,8,8)
+   f.rim=rim
+   f.cels=Array.from({length:16},(_,phase)=>cloth(base,phase))
+ }
 }
 export const ready=Promise.all([loadSprite(),
  ...Object.entries(poses).filter(([,url])=>url).map(([key,url])=>load(key,url))])
@@ -82,20 +107,22 @@ function aura(c,m){
  }
  c.restore()
 }
-function strings(c,m,t){
- // Bridge to headstock. Leave a gap around the fingers on the fretboard.
- c.save();c.globalAlpha=m.strike;c.lineWidth=.96
- c.shadowBlur=4;c.shadowColor='#ff344c'
+function strings(c,m,t,frame){
+ const [x,y,u,v,a,b,d,e]=frame.strings
+ c.save();c.translate(-65,-65)
+ c.globalAlpha=m.strike;c.lineWidth=.88
+ c.shadowBlur=3;c.shadowColor='#ff344c'
  for(let i=-1;i<=1;i++){
    c.strokeStyle=i?'#ff9586':'#fff7d9'
-   const o=i*1.12,swing=2.2*m.strike*Math.sin(t*69+i)
-   c.beginPath();c.moveTo(-23+o,11+o)
-   c.quadraticCurveTo(-3+swing+o,-10+swing+o,17+o,-32+o)
-   c.moveTo(26+o,-42+o);c.lineTo(36+o,-55+o);c.stroke()
+   const o=i*1.18,w=2.7*m.strike*Math.sin(t*73+i)
+   c.beginPath();c.moveTo(x+o,y+o)
+   c.quadraticCurveTo((x+u)/2+w+o,(y+v)/2+w+o,u+o,v+o)
+   c.moveTo(a+o,b+o);c.lineTo(d+o,e+o);c.stroke()
  }
- // The tip of the ivory bachi catches a short glint at the downstroke.
- c.translate(-19,5);c.strokeStyle='#fff1bf';c.lineWidth=1.4
- c.beginPath();c.moveTo(-6,0);c.lineTo(6,0);c.moveTo(0,-6);c.lineTo(0,6);c.stroke()
+ if(frame.pick){
+   c.translate(...frame.pick);c.strokeStyle='#fff1bf';c.lineWidth=1.4
+   c.beginPath();c.moveTo(-5,0);c.lineTo(5,0);c.moveTo(0,-5);c.lineTo(0,5);c.stroke()
+ }
  c.restore()
 }
 export function bossSprite(c,g,e){
@@ -104,13 +131,19 @@ export function bossSprite(c,g,e){
    c.save()
    c.translate(Math.round(e.x)+m.x,Math.round(e.y)+m.y)
    aura(c,m)
-   c.rotate(m.angle);c.imageSmoothingEnabled=false
+   c.imageSmoothingEnabled=false
+   const frame=frames[m.pose],sprite=frame.cels[m.cloth]
+   if(m.impact>.45&&g.accent.tier===2){
+     const trail=frames[g.part===6?'solo':'lift'].cels[m.cloth]
+     c.globalAlpha=.32*m.impact
+     c.drawImage(trail,-65-15*(1-m.impact),-72)
+   }
    const half=spriteSize/2
    c.globalAlpha=m.alpha*.82
-   c.drawImage(rim,-half-8,-half-8)
+   c.drawImage(frame.rim,-half-8,-half-8)
    c.globalAlpha=m.alpha
    c.drawImage(sprite,-half,-half)
-   if(m.strike)strings(c,m,t)
+   if(m.strike)strings(c,m,t,frame)
    if(!g.defeated&&(m.kick||m.hit||m.drop||e.flash)){
      c.globalCompositeOperation='lighter'
      c.globalAlpha=Math.min(.55,m.hit*.55+m.kick*.27+m.drop*.18+(e.flash?.12:0))

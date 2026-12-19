@@ -39,6 +39,7 @@ export class SyncBattle extends Battle{
    this.level=this.hero.thresholds.filter(n=>n<=this.power).length
    this.part=-1;this.breaks=0;this.broken=false;this.charge=this.aimAt=-50
    this.pluck=this.snap=this.bass=this.dropAt=this.lastKick=this.lastGlint=this.lastStrong=this.warn=this.breakAt=-50
+   this.windAt=this.accentAt=-50
    this.tick=-1;this.bar=-1;this.barAt=this.beatAt=-50
    this.dispatch=e=>{
      const count=this.trace.total
@@ -64,6 +65,9 @@ export class SyncBattle extends Battle{
      this.options=carry.options.map(o=>({...o}))
      this.player.inv=60
    }
+ }
+ get recovering(){
+   return this.broken&&this.clock-this.breakAt<(this.difficulty.accompaniment?.breath??0)
  }
  get earnedUltimate(){return this.breaks>0&&this.breaks%this.difficulty.resources.breakEvery===0}
  get clock(){return this.time/60}
@@ -175,8 +179,8 @@ export class SyncBattle extends Battle{
    this.emit(source,angle,speed,color,turn)
    const b=pool.items[pool.n-1]
    if(!this.warming)this.trace.shot()
-   b.turnAt=0
-   b.radius=color===5?(this.boss?this.difficulty.subRadius:cfg.sub.radius):color===4?3:4
+   b.turnAt=color===8?68:0
+   b.radius=color===5?(this.boss?this.difficulty.subRadius:cfg.sub.radius):color===4||color>=6?3:4
    b.curve=curve;b.reverse=reverse
  }
  incoming(){

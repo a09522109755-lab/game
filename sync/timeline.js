@@ -1,8 +1,9 @@
 // All offsets are seconds from decoded sample zero. The first bars breathe a little.
 import accents from './accents.json' with {type:'json'}
 import {balance,presets,defaultPreset} from './difficulty.js'
+import {overlay} from './accents.js'
 import {score} from './score.js'
-import {finaleStart,spell,boundaries,endAt,finaleScore} from './finale-score.js'
+import {finaleStart,spell,boundaries,endAt,loopAt,finaleScore} from './finale-score.js'
 export {finaleStart}
 export const songs={
  stage:{title:'In-Scale Tsugaru',duration:60.0135,bpm:171.53,
@@ -25,8 +26,8 @@ export function beatTime(song,beat){
 export function section(song,time){
  return song.parts.findLastIndex(([at])=>at<=time)
 }
-export const layers={all:'完整編排',kick:'Kick・環',snare:'Snare・扇',sub:'Sub・大玉',hat:'Hi-hat・光點',melody:'三味線・曲線',bpm:'BPM・測試彈'}
-export const priority={transition:0,primary:1,secondary:2,visual:3}
+export const layers={all:'完整編排',base:'基礎層・連奏',kick:'Kick・環',snare:'Snare・扇',sub:'Sub・大玉',hat:'Hi-hat・光點',melody:'三味線・曲線',bpm:'BPM・測試彈'}
+export const priority={transition:0,primary:1,secondary:2,base:3,visual:4}
 export function chartFor(id,preset=presets[defaultPreset]){
  const song=songs[id],sheet=score[id],events=[]
  const push=(at,type,i=0,role='visual',layer='bpm')=>events.push({at,type,i,role,layer})
@@ -70,6 +71,7 @@ export function chartFor(id,preset=presets[defaultPreset]){
  if(id==='boss'){
    transition(179.31,'warning')
    finaleScore(push,preset,balance,accents.boss.hat)
+   if(preset.accompaniment)overlay(events,song.parts,song.duration,preset.accompaniment,loopAt)
  }else transition(59.15,'resolve')
  return events.sort((a,b)=>a.at-b.at||priority[a.role]-priority[b.role])
 }

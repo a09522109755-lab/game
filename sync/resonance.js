@@ -78,3 +78,25 @@ export function telegraph(c,g,circle){
    c.restore()
  }
 }
+
+// This response moves only the bamboo, never the field, bullets or hit point.
+export function stageImpulse(c,g,t){
+ if(!g.boss||g.defeated)return
+ const age=t-g.accentAt,force=(g.accent?.tier||0)*.5
+ const lead=g.windAt+(g.difficulty.accompaniment?.lead??0)-t
+ const {x,y}=g.boss
+ c.save()
+ if(lead>0&&!g.broken){
+   for(const sign of [-1,1]){
+     c.strokeStyle=g.wind.tier===2?'#ffcb69':'#ffd2ee'
+     c.lineWidth=1.8
+     c.beginPath();c.arc(x,y,57+lead*124,sign*1.57-.85,sign*1.57+.85);c.stroke()
+   }
+ }
+ if(age<.6){
+   const power=force*(1-age/.6)
+   c.globalAlpha=power*.16;c.fillStyle='#ac1452';c.fillRect(0,47,560,753)
+   for(let i=0;i<3;i++)flash(c,x,y,42+age*(265+125*i),power*.72,i===1?'#ffe09b':'#ff6585',2)
+ }
+ c.restore()
+}
