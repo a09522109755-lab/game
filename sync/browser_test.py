@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--full', action='store_true', help='play the entire boss track in real time')
+parser.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root / 'dist'))
@@ -41,7 +42,25 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_function("!document.querySelector('#panel').open")
         page.wait_for_timeout(300)
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
-    if args.full:
+    if args.finale:
+        page.click('#finale')
+        page.wait_for_selector('#game:visible')
+        assert 'Lv.5' in page.locator('#focus').text_content()
+        assert abs(page.evaluate('starts[0][2]')-175.05)<.001
+        page.keyboard.down('Shift')
+        page.wait_for_function("starts.length===2 && starts[1][0]===4.5",timeout=65000)
+        page.wait_for_timeout(1000)
+        page.keyboard.press('Escape')
+        frozen=page.locator('#timer').text_content()
+        assert '落幕' in frozen
+        page.wait_for_timeout(400)
+        assert page.locator('#timer').text_content()==frozen
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#panel[open]')
+        assert '終曲落幕' in page.locator('#heading').text_content()
+        assert page.evaluate("starts.length===3 && starts[2][0]===4.5 && starts[2][2]>0")
+        print(page.locator('#report').text_content())
+    elif args.full:
         page.evaluate('''() => {
           window.stats=[];
           const draw=CanvasRenderingContext2D.prototype.fillText
@@ -53,10 +72,13 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         }''')
         jump(0)
         page.keyboard.down('Shift')
-        page.wait_for_selector('#panel[open]',timeout=205000)
+        page.wait_for_selector('#panel[open]',timeout=270000)
         data=page.evaluate('stats')
         print('Phase stamps',data)
+        print('Result',page.locator('#report').text_content(),page.evaluate('starts'))
         assert len(data)==7 and '終曲落幕' in page.locator('#heading').text_content()
+        assert all(abs(actual-planned)<.2 for (_,actual),planned in zip(data[1:],[13.135,24.495,69.95,104.04,175.05,182.15]))
+        assert abs(page.evaluate('starts.at(-1)[0]')-4.5)<.002
     else:
         page.click('#boss')
         page.wait_for_selector('#game:visible')
@@ -91,7 +113,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert page.evaluate("JSON.parse(localStorage.getItem('tsukikage.sync31')).offset")==50
         for at in [1.82,13.135,24.495,69.95,104.04,175.05,182.15,188.4]:
             jump(at)
-        page.wait_for_function('starts.at(-1)[2]===182.15')
+        jump(226.8)
+        page.wait_for_function("document.querySelector('#timer').textContent.includes('循環')")
+        assert page.evaluate("src.loop && Math.abs(src.loopStart-204.89)<.001")
+        before=page.evaluate('starts.length')
+        page.wait_for_timeout(550)
+        assert page.evaluate('starts.length')==before
         assert not page.locator('#panel').is_visible()
         page.keyboard.press('Escape')
         page.keyboard.press('Escape')
@@ -107,7 +134,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.keyboard.press('x')
         page.wait_for_timeout(100)
         assert skill.text_content()
-        jump(188.4,survival=True)
+        jump(226.4,survival=True)
         assert not skill.text_content()
         page.wait_for_selector('#panel[open]')
         assert '生存比較完成' in page.locator('#heading').text_content()

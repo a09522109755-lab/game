@@ -11,6 +11,17 @@ export function resonance(c,g){
  const note=t-g.pluck,hat=t-g.lastGlint,drop=t-g.dropAt
  const strong=t-g.lastStrong
  c.save()
+ if(g.defeated){
+   const dt=g.outro.elapsed
+   for(let i=-1;i<=1;i++){
+     c.globalAlpha=Math.max(0,1-dt/.86)
+     c.fillStyle=i?'#fb5e76':'#ffe5b4'
+     c.fillRect(0,y+18*i+dt*i*24,560,1.2)
+   }
+   for(let j=0;j<4;j++)flash(c,x,y,60+j*32+dt*69,Math.max(0,1-dt/2),'#ffe6b6')
+   c.restore()
+   return
+ }
  if(!g.boss)for(const px of [127,433])flash(c,px,102,16,.5,'#ffda91')
  if(kick<.44){
    const s=kick/.44
@@ -49,10 +60,6 @@ export function resonance(c,g){
  }
  if(g.part===5&&t-g.warn<2.84){
    for(let i=0;i<3;i++)flash(c,280,138,60+i*16,.4,'#ffbc84')
- }
- if(g.defeated){
-   const dt=t-g.breakAt
-   for(let j=0;j<4;j++)flash(c,x,y,60+j*32+dt*69,Math.max(0,1-dt/2),'#ffe6b6')
  }
  c.restore()
 }

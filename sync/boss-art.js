@@ -1,6 +1,9 @@
-// Import approved images here to embed them. Null poses inherit the main artwork.
-// Only the reference sheet is available so the default target is an instrument seal.
-export const poses={portrait:null,idle:null,pluck:null,beat:null,drop:null,defeat:null}
+import portrait from './portrait.png'
+import pluck from './Pluck.png'
+import drop from './Drop.png'
+import defeat from './Defeat.png'
+export const poses={portrait,idle:null,pluck,beat:null,drop,defeat}
+let custom=false
 const images={}
 async function load(key,url){
  const im=new Image()
@@ -11,7 +14,7 @@ export const ready=Promise.all(Object.entries(poses).filter(([,url])=>url).map((
 export async function usePortrait(file){
  if(!file)return
  const url=URL.createObjectURL(file)
- try{await load('portrait',url)}finally{URL.revokeObjectURL(url)}
+ try{await load('portrait',url);custom=true}finally{URL.revokeObjectURL(url)}
 }
 function line(c,x,y,u,v,color,w){
  c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
@@ -47,9 +50,9 @@ function instrument(c,vibration,t){
  c.restore()
 }
 export function drawPose(c,pose,x,y,w,t,impact=0){
- const im=images[pose]||images.portrait||images.idle
+ const im=custom?images.portrait:(images[pose]||images.portrait||images.idle)
  c.save();c.translate(x,y+Math.sin(t*2)*w*.015);c.imageSmoothingEnabled=true
- if(pose==='defeat')c.rotate(-.1*impact)
+ if(pose==='defeat')c.rotate(-.024*impact)
  else c.rotate(-.028*impact)
  if(im){
    const scale=w/Math.max(im.naturalWidth,im.naturalHeight)
@@ -64,17 +67,28 @@ export function drawPose(c,pose,x,y,w,t,impact=0){
  }
  c.restore()
 }
+// Rendering follows the existing musical cues; no timers or combat state changes.
 export function bossSprite(c,g,e,t){
- const impulse=Math.max(0,1-(t-g.pluck)*3)
- const beat=Math.max(0,1-(t-g.lastStrong)*3.8)
- const drop=Math.max(0,1-(t-g.dropAt)*1.45)
- const impact=Math.max(impulse,beat*.68,drop)
- const pose=g.defeated?'defeat':drop?'drop':impulse?'pluck':beat?'beat':'idle'
- const fading=g.defeated?Math.min(1,(t-g.breakAt)/1.9):0
- c.save();c.globalAlpha=1-fading
+ if(g.defeated){
+   // Hold the last bow in the cleared field while the unedited coda rings out.
+   const dt=g.outro.elapsed,enter=1-Math.pow(1-Math.min(1,dt/.48),3)
+   c.save()
+   c.globalAlpha=enter*.38
+   c.fillStyle='#09071b';c.fillRect(0,47,560,753)
+   c.globalAlpha=1-.75*Math.min(1,Math.max(0,(dt-3.1)/1.35))
+   drawPose(c,'defeat',e.x+(280-e.x)*enter,e.y+(320-e.y)*enter,125+319*enter,t,1-enter)
+   c.restore()
+   return
+ }
+ const note=Math.max(0,1-(t-g.pluck)/.48)
+ const beat=Math.max(0,1-(t-g.lastStrong)/.26)
+ const drop=Math.max(0,1-(t-g.dropAt)/.82)
+ const impact=Math.max(note,beat*.68,drop)
+ const pose=drop?'drop':note?'pluck':g.part===6?(beat?'pluck':'drop'):beat?'beat':'idle'
  const w=125+impact*8
- drawPose(c,pose,e.x,e.y+42*fading,w,t,g.defeated?fading:impact)
- if(!g.defeated&&e.flash){
+ c.save()
+ drawPose(c,pose,e.x,e.y,w,t,impact)
+ if(e.flash){
    c.globalCompositeOperation='lighter';c.globalAlpha=.23
    drawPose(c,pose,e.x,e.y,w,t,impact)
  }

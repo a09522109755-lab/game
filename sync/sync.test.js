@@ -4,6 +4,8 @@ import {SyncBattle} from './battle.js'
 import {Transport} from './clock.js'
 import {charts,Cursor,beatTime,songs} from './timeline.js'
 import {balance} from './difficulty.js'
+import {arrange} from './finale-audio.js'
+import {arrangement,finaleStart,atSource,loopAt,endAt,cycle,localTime} from './finale-score.js'
 import {score} from './score.js'
 import {choose} from '../tests/route.js'
 
@@ -75,7 +77,7 @@ test('correction advances and delays cues in audio time; stationary audio freeze
 test('huge damage earns a single break per phrase and cannot skip the finale',()=>{
  const g=new SyncBattle('boss',0,{training:true})
  const phases=[]
- for(let i=1;i<=11376;i++){
+ for(let i=1;i<=185*60;i++){
    g.advance(i/60)
    if(g.part!==phases.at(-1))phases.push(g.part)
    g.hurt(g.boss,1e6)
@@ -87,7 +89,7 @@ test('huge damage earns a single break per phrase and cannot skip the finale',()
  assert.deepEqual(phases,[0,1,2,3,4,5,6])
  assert.equal(g.bombs,7);assert.equal(g.breaks,7)
  g.complete();assert.ok(!g.won)
- g.advance(g.song.duration)
+ g.advance(g.outro.end)
  g.complete()
  assert.ok(g.won)
 })
@@ -141,38 +143,46 @@ test('normal inputs can navigate both full charts without bombs or training',()=
    assert.ok(g.won)
  }
 })
-test('default finale replays intact tail and preserves remaining HP, score and inventory',()=>{
- const g=new SyncBattle('boss',189,{training:true})
- g.hurt(g.boss,70)
- g.advance(g.song.duration)
- const hp=g.boss.hp,score=g.score
- assert.ok(hp>0)
- assert.equal(g.complete(),182.15)
- assert.ok(!g.over&&!g.won)
- g.advance(182.25)
- assert.equal(g.boss.hp,hp);assert.equal(g.score,score)
- assert.equal(g.part,6);assert.equal(g.reprises,1)
- assert.equal(g.bombs,4);assert.equal(g.breaks,0)
- assert.ok(g.bullets.n>=22)
- g.hurt(g.boss,hp)
- assert.ok(g.defeated&&!g.over);assert.equal(g.bomb(),false)
- g.advance(g.song.duration)
- g.complete()
- assert.ok(g.won)
- assert.equal(g.shots.n,0)
-})
-test('multiple encores neither refill the last HP nor duplicate break rewards',()=>{
- const g=new SyncBattle('boss',189,{training:true,offset:-.25})
- g.hero.fire=()=>{}
- for(let i=0;i<3;i++){
-   g.advance(g.song.duration);g.complete()
-   assert.equal(g.reprises,i+1)
-   assert.ok(!g.won);assert.equal(g.boss.hp,balance.hp[6])
+test('three reprises retain HP and inventory without replaying the coda or attacks from act one',()=>{
+ for(const offset of [-.25,0,.3]){
+   const g=new SyncBattle('boss',endAt-.8,{training:true,offset})
+   g.hero.fire=()=>{}
+   g.hurt(g.boss,70)
+   const hp=g.boss.hp,charges=g.bombs
+   const played=[],dispatch=g.dispatch
+   g.dispatch=e=>{if(e.type==='act')played.push(e.i);dispatch(e)}
+   for(let i=0;i<3;i++){
+     const edge=endAt+i*cycle
+     g.advance(edge+.31);g.complete()
+     assert.equal(g.reprises,i+1)
+     assert.ok(!g.won&&!g.over&&!g.defeated)
+     assert.equal(g.boss.hp,hp);assert.equal(g.bombs,charges)
+     assert.equal(g.breaks,0);assert.equal(g.act,2)
+     assert.ok(g.bullets.n>0)
+   }
+   assert.ok(played.length>=5&&played.every(n=>n===2))
+   const at=g.audioAt
+   g.hurt(g.boss,hp);g.hurt(g.boss,999)
+   assert.equal(g.breaks,1);assert.ok(g.defeated&&!g.over)
+   assert.equal(g.bomb(),false)
+   assert.ok(g.outro.lights.length>0)
+   assert.equal(g.bullets.n,0)
+   const attacks=g.trace.total
+   assert.ok(g.outro.end-at>=4.5&&g.outro.end-at<5)
+   g.advance(g.outro.end-.1);g.complete()
+   assert.ok(!g.won)
+   g.advance(g.outro.end);g.complete()
+   assert.ok(g.won&&g.over)
+   assert.equal(g.trace.total,attacks)
+   assert.equal(g.shots.n,0)
  }
- g.advance(183);g.hurt(g.boss,500);g.hurt(g.boss,500)
- assert.equal(g.breaks,1)
- g.advance(g.song.duration);g.complete()
- assert.ok(g.won)
+})
+test('first pass ending with HP neither kills the boss nor clears the field',()=>{
+ const g=new SyncBattle('boss',finaleStart,{training:true,power:20})
+ g.advance(endAt);g.complete()
+ assert.ok(g.boss.hp>0&&!g.over&&!g.won)
+ g.advance(endAt+.2)
+ assert.equal(g.reprises,1);assert.ok(g.bullets.n)
 })
 test('survival is opt-in and completes without damaging the final bar',()=>{
  const g=new SyncBattle('boss',189,{survival:true})
@@ -184,7 +194,9 @@ test('onset priority reserves drops, silence and visual-only markers',()=>{
    const hits=chart.filter(e=>['primary','secondary'].includes(e.role))
    for(const e of hits){
      assert.ok(!['bpm','hat'].includes(e.layer))
-     assert.ok(!score[id].rests.some(([a,b])=>e.at>=a&&e.at<b))
+     const final=id==='boss'&&e.at>=finaleStart
+     const rests=final?arrangement.rests.map(pair=>pair.map(atSource)):score[id].rests
+     assert.ok(!rests.some(([a,b])=>e.at>=a&&e.at<b),String(e.at))
    }
    for(const t of score[id].drops)
      assert.ok(hits.some(e=>e.role==='primary'&&e.at===t))
@@ -234,7 +246,7 @@ test('stress run without breaks keeps the finale passable without pruning the po
  g.clear=()=>{clears++}
  g.advance(g.song.duration)
  assert.equal(clears,0)
- assert.ok(g.trace.peak>=150&&g.trace.peak<260)
+ assert.ok(g.trace.peak>=100&&g.trace.peak<230)
  console.log('no-break stress',{peak:g.trace.peak,total:g.trace.total})
 })
 test('a fixed level comparison shows earned Power suppressing later fire',()=>{
@@ -335,7 +347,7 @@ test('death and victory remove active effects; depleted practice loadout cannot 
  const fresh=new SyncBattle('boss',125)
  assert.equal(fresh.effects.ultimate,null);assert.equal(fresh.bombs,4)
 })
-test('three profiles use identical cue times and preserve the original 3.2 baseline',()=>{
+test('three profiles share cue times and preserve the original pre-finale suite',()=>{
  const totals=[]
  for(const preset of ['original','tuned','hard']){
    const g=new SyncBattle('boss',0,{preset,training:true})
@@ -343,14 +355,14 @@ test('three profiles use identical cue times and preserve the original 3.2 basel
    const hits=g.chart.filter(e=>e.role==='primary')
    assert.deepEqual(hits,charts.boss.filter(e=>e.role==='primary'))
    let suite=0
-   for(let i=1;i<=11377;i++){
+   for(let i=1;i<=Math.floor(endAt*60);i++){
      const prev=g.trace.total
      g.advance(i/60)
      if(g.part===4)suite+=g.trace.total-prev
    }
    totals.push([g.trace.total,g.trace.peak,suite])
  }
- assert.deepEqual(totals[0],[1422,196,579])
+ assert.equal(totals[0][2],579)
  for(let i=1;i<3;i++)for(let j=0;j<3;j++)assert.ok(totals[i][j]>totals[i-1][j])
  console.log('profiles [total,peak,suite]',totals)
 })
@@ -395,4 +407,81 @@ test('late rings pressure stationary lanes without making a no-X escape impossib
  }
  console.log('stationary hits across five positions',contacts)
  assert.ok(contacts[1]>contacts[0])
+})
+test('finale attack pressure increases across the three acts; gates always lead their rows',()=>{
+ const g=new SyncBattle('boss',finaleStart-.1,{training:true})
+ g.hero.fire=()=>{}
+ const counts=[0,0,0],peak=[0,0,0]
+ for(let i=Math.floor(g.clock*60)+1;i<endAt*60;i++){
+   const before=g.trace.total
+   g.advance(i/60)
+   if(g.act<0)continue
+   counts[g.act]+=g.trace.total-before
+   peak[g.act]=Math.max(peak[g.act],g.bullets.n)
+ }
+ assert.ok(counts[0]<counts[1]&&counts[1]<counts[2]/2)
+ for(const row of g.chart.filter(e=>e.type==='cascade')){
+   const warn=g.chart.find(e=>e.type==='lane'&&e.i===Math.floor(row.i/16))
+   assert.ok(warn&&row.at-warn.at>=.63)
+ }
+ console.log('first pass by act',{counts,peak})
+})
+test('effective finale time rewards leveled fire and timed petal counters',()=>{
+ function time(power,x){
+   const g=new SyncBattle('boss',finaleStart,{power})
+   const xs=[7,14,23,29,36]
+   let keys={}
+   for(let tick=0;tick<60*80&&!g.over&&!g.defeated;tick++){
+     if(tick%6===0)keys=choose(g)
+     if(x&&tick===xs[0]*60){xs.shift();assert.ok(g.bomb())}
+     g.advance(finaleStart+(tick+1)/60,keys)
+   }
+   assert.ok(g.defeated&&g.life>0)
+   return +(g.outro.at-finaleStart).toFixed(3)
+ }
+ const low=time(20,false),mid=time(180,false),max=time(315,false),skill=time(315,true)
+ console.log('finale seconds',{low,mid,max,skill})
+ assert.ok(low>mid&&mid>max&&max>skill)
+ assert.ok(mid<=45&&max>=30&&skill>22.74)
+})
+test('in-memory arrangement leaves MP3 samples untouched and accepts separate assets',()=>{
+ const rate=1000
+ const ctx={createBuffer(ch,n,sr){
+   const channels=Array.from({length:ch},()=>new Float32Array(n))
+   return {numberOfChannels:ch,length:n,sampleRate:sr,getChannelData:i=>channels[i]}
+ }}
+ const buf=(n,v)=>{
+   const b=ctx.createBuffer(1,n*rate,rate)
+   b.getChannelData(0).fill(v)
+   return b
+ }
+ const first=buf(190,.25),phrase=buf(50,.5),tail=buf(5,.75)
+ const plan={...arrangement,cuts:arrangement.cuts.map(t=>atSource(t)-finaleStart),tailAt:0}
+ const {music,coda}=arrange(ctx,first,phrase,tail,plan)
+ const data=music.getChannelData(0)
+ assert.equal(data[182000],.25);assert.equal(data[182150],.5)
+ assert.equal(data[data.length-1],data[loopAt*rate])
+ assert.equal(coda.getChannelData(0)[0],.75)
+ assert.ok(coda.getChannelData(0).at(-1)<.01)
+ assert.ok(first.getChannelData(0).every(x=>x===.25))
+ assert.throws(()=>arrange(ctx,first,buf(1,1),tail,plan))
+})
+test('sample loop, pause and coda resume share the audible clock and do not layer voices',()=>{
+ const starts=[]
+ const ctx={currentTime:0,state:'running',createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
+   createBufferSource:()=>({connect(){},stop(){},start(t,offset){starts.push(offset)},disconnect(){this.off=true}})}
+ const clock=new Transport(ctx)
+ clock.play({duration:endAt},endAt-.5,loopAt)
+ ctx.currentTime=1.545
+ assert.equal(clock.position,endAt+1)
+ clock.pause();clock.resume()
+ assert.ok(Math.abs(starts.at(-1)-localTime(endAt+1))<1e-6)
+ clock.closePhrase({buffer:{duration:4.5},at:endAt+1.2})
+ ctx.currentTime+=1.045
+ const old=clock.tail
+ clock.pause();ctx.currentTime+=2;clock.resume()
+ assert.ok(old.off)
+ assert.ok(Math.abs(starts.at(-1)-.8)<.0001)
+ ctx.currentTime+=10
+ assert.equal(clock.position,clock.end)
 })

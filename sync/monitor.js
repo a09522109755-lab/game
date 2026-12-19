@@ -3,7 +3,7 @@ const put=(key,value)=>{
  const el=document.getElementById(key)
  if(el.textContent!==value)el.textContent=value
 }
-const names={kick:'Kick',snare:'Snare',sub:'Sub',hat:'Hat',melody:'三味線',cascade:'終奏',bar:'小節',half:'半拍',weak:'弱拍',strong:'重拍',charge:'蓄力',aim:'瞄準',rest:'休止',return:'起奏',warning:'預警',section:'換段',drop:'Drop',resolve:'尾音'}
+const names={kick:'Kick',snare:'Snare',sub:'Sub',hat:'Hat',melody:'三味線',lane:'通道預警',act:'樂段',cascade:'終奏',bar:'小節',half:'半拍',weak:'弱拍',strong:'重拍',charge:'蓄力',aim:'瞄準',rest:'休止',return:'起奏',warning:'預警',section:'換段',drop:'Drop',resolve:'尾音'}
 function line(e){
  return [names[e.type],e.scheduled.toFixed(3),'→',e.actual.toFixed(3)].join(' ')
 }

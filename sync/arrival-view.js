@@ -41,7 +41,7 @@ export function drawArrival(c,g,balls,text){
  }
  c.globalAlpha=ease(t,1.5,2.72)
  const size=hasPortrait()?465:344
- drawPose(c,'portrait',280,310+30*(1-lit)-170*leave,size-(size-125)*leave,t,hit)
+ drawPose(c,'portrait',280,310+30*(1-lit)-170*leave-39*visible,size-(size-125)*leave,t,hit)
  c.globalAlpha=ease(t,2.55,3.35)*visible
  const bg=c.createLinearGradient(0,446,0,686)
  bg.addColorStop(0,'#06081700');bg.addColorStop(.52,'#08091ddd');bg.addColorStop(1,'#08091d00')

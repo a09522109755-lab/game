@@ -1,3 +1,4 @@
+import {announce,actView,fallingLights,phaseInfo} from './finale-view.js'
 import {resonance,telegraph} from './resonance.js'
 import {balance} from './difficulty.js'
 import {createViews} from '../src/characters/views.js'
@@ -96,7 +97,7 @@ export function draw(c,g){
  if(g.arrival){
    view.body(c,g);drawArrival(c,g,balls,text);c.restore();return
  }
- if(g.boss){
+ if(g.boss&&!g.defeated){
    if(!g.broken)seal(c,g.boss,t,pulse)
    for(const x of [73,487]){
      const r=5+beat*4
@@ -104,7 +105,8 @@ export function draw(c,g){
      circle(c,x,96,r+3,'#b4efff45')
    }
  }
- resonance(c,g);telegraph(c,g,circle)
+ resonance(c,g)
+ if(!g.defeated)telegraph(c,g,circle)
  view.projectiles(c,g)
  for(const e of g.enemies){
    if(e.kind===2){bossSprite(c,g,e,t);continue}
@@ -114,11 +116,14 @@ export function draw(c,g){
    c.globalAlpha=1
    if(!g.defeated&&e.flash){c.save();c.globalAlpha=.18;c.globalCompositeOperation='lighter';sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2));c.restore()}
  }
+ if(g.outro)fallingLights(c,g)
  view.body(c,g)
  for(let i=0;i<g.sparks.n;i++){
    const b=g.sparks.items[i];c.globalAlpha=1-b.age/24;c.fillStyle=colors[b.c];c.fillRect(b.x,b.y,2,4)
  }
  c.globalAlpha=1
+ if(g.part===6&&!g.defeated)actView(c,g,text)
+ if(g.boss&&g.part===5)announce(c,g,text)
  ultimateView(c,g,text)
  c.globalAlpha=1
  for(let i=0;i<g.bullets.n;i++){
@@ -137,17 +142,20 @@ export function draw(c,g){
  text(c,start[1],14,25,17,'#ffe1ac','left')
  if(g.boss){
    const e=g.boss
-   text(c,(g.defeated?'終式擊破  ✦  ':g.broken?'破防  ✦  ':(g.reprises?'重奏 '+g.reprises+'　':'')+e.hp+' / '+e.max+'     ')+Math.max(0,end-t+g.epoch).toFixed(1)+' s',546,25,16,g.broken?'#89ffce':'#ffeeca','right')
+   const phase=g.act>=0?phaseInfo(g):null
+   const seconds=phase?phase.left:end-t
+   const status=g.defeated?'終式擊破  ✦  殘響':
+     (phase?phase.name+'　':'')+(g.broken?'破防  ✦  ':e.hp+' / '+e.max+'　')+Math.max(0,seconds).toFixed(1)+' s'
+   text(c,status,546,25,16,g.broken?'#89ffce':'#ffeeca','right')
    c.fillStyle='#50354b';c.fillRect(14,34,532,5)
    c.fillStyle=g.broken?'#8ee8c7':'#ff7890';c.fillRect(14,34,532*e.hp/e.max,5)
-   text(c,'▲',e.x,797,12,'#ffc582')
+   if(!g.defeated)text(c,'▲',e.x,797,12,'#ffc582')
  }else text(c,'竹林道中　・　擊破 '+g.kills,546,25,16,'#9fefdc','right')
  if(g.defeated){
-   text(c,'終 式 擊 破',280,232,31,'#ffda90')
-   text(c,'✦　樂 章 落 幕　✦',280,273,17)
- }else if(t-g.warn<2.84){
-   c.fillStyle='#2d0515b0';c.fillRect(0,304,560,72)
-   text(c,'終 曲 將 至　 ◆　'+Math.ceil(182.15-t),280,347,24,'#ffd5a6')
+   text(c,'終 式 擊 破',280,581,31,'#ffda90')
+   text(c,'✦　樂 章 落 幕　✦',280,619,17)
+ }else if(g.part===6||t-g.warn<2.84){
+   // The final act and its announcement are drawn behind the bullets.
  }else if(t-g.breakAt<1.25&&g.broken){
    c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
    text(c,'擊 破　+ 6,000'+(g.breaks%2===0?'　◆ 必殺 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')

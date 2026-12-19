@@ -11,12 +11,13 @@
  <section class="options">
   <div class="line">第 貳 關　／　音 律 試 作</div>
   <h2>迷霧竹林</h2>
-  <div class="note">命中累積火力，破防讓攻勢減弱。<br>終曲必須擊破最後一條血量，未擊破則重奏。</div>
+  <div class="note">命中累積火力，破防讓攻勢減弱。<br>終曲必須擊破最後一條血量，未擊破則延續決勝段。</div>
   <button class="choice primary" id="stage"><span>連續挑戰　道中 → Boss<small>In-Scale Tsugaru　・　竹林道中與登場演出</small></span><i>›</i></button>
   <button class="choice" id="boss"><span>Boss 練習<small>Ritual of the In Scale</small></span><i>›</i></button>
+  <button class="choice" id="finale"><span>終式試演<small>靜寂・殘響　／　Lv.5　・　從蓄勢開始</small></span><i>›</i></button>
   <button class="choice" id="lab"><span>音樂時間軸<small>跳段練習　／　單層試聽　／　延遲校正</small></span><i>›</i></button>
   <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 千櫻結界　 ·　Esc 暫停</div>
-  <div class="version">3.3　✦　三味線付喪神　／　暫以樂器代演</div>
+  <div class="version">3.3　✦　三味線付喪神　／　終式試作</div>
  </section>
 </main>
 <main id="game" hidden>
@@ -71,7 +72,7 @@
    <label>必殺 <input id="uses" type="number" min="0" max="9" value="4"></label>
    <label>Power <input id="initial" type="number" min="0" max="315" value="20"></label>
   </div>
-  <details><summary>本機立繪預覽</summary><label>三味線付喪神 <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg"></label><p id="artState">僅在此頁使用，不會上傳。未載入時以三味線代表目標。</p></details>
+  <details><summary>本機立繪預覽</summary><label>三味線付喪神 <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg"></label><p id="artState">僅在此頁使用，不會上傳。重新整理可恢復四張原有立繪。</p></details>
   <div class="checks"><label><input id="training" type="checkbox"> 無傷練習</label>
   <label><input id="survival" type="checkbox"> 生存比較</label>
   <label><input id="debug" type="checkbox"> 除錯 F2</label></div>

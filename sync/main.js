@@ -1,19 +1,21 @@
 import Phaser from 'phaser'
 import {SyncBattle} from './battle.js'
+import {arrange} from './finale-audio.js'
+import {arrangement,finaleStart,acts,localTime,boundaries} from './finale-score.js'
 import {Transport} from './clock.js'
 import {monitor} from './monitor.js'
 import {makeArrival} from './arrival-sound.js'
 import {leaveArrival} from './arrival.js'
 import {usePortrait} from './boss-art.js'
 import {balance as cfg,presets} from './difficulty.js'
-import {songs,section,layers} from './timeline.js'
+import {songs,layers} from './timeline.js'
 import {draw,ready} from './view.js'
 import stage from './audio/stage.mp3'
 import boss from './audio/boss.mp3'
 
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
 let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
-let debug=false,arrivalBuffer
+let debug=false,arrivalBuffer,concert
 for(const [key,item] of Object.entries(presets))$('preset').add(new Option(item.label,key))
 $('portrait').onchange=async e=>{
  const file=e.target.files[0]
@@ -37,7 +39,7 @@ function inspect(enabled){
 $('toggle').onclick=()=>inspect(!debug)
 for(const [key,caption] of Object.entries(layers))$('layer').add(new Option(caption,key))
 $('layer').onchange=()=>{if($('layer').value!=='all')$('debug').checked=true}
-const cache=new Map(),files={stage,boss},settings={music:52,fx:28,offset:0}
+const cache=new Map(),files={stage,boss,phrase:arrangement.music,tail:arrangement.tail},settings={music:52,fx:28,offset:0}
 try{
  const saved=JSON.parse(localStorage.getItem('tsukikage.sync31'))
  for(const k of Object.keys(settings))if(Number.isFinite(saved?.[k]))settings[k]=saved[k]
@@ -73,6 +75,15 @@ async function decode(id){
    cache.set(id,audio.decodeAudioData(data.buffer).catch(e=>{cache.delete(id);throw e}))
  }
  return cache.get(id)
+}
+async function audioFor(id){
+ if(id==='stage')return decode(id)
+ if(!concert){
+   const [original,phrase,tail]=await Promise.all(['boss','phrase','tail'].map(k=>files[k]?decode(k):undefined))
+   concert??=arrange(audio,original,phrase,tail)
+   cache.delete('boss')
+ }
+ return concert.music
 }
 const fxMap={bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
  upgrade:[660,.32,1320],pop:[270,.14,65],victory:[440,.7,880],shot:[970,.048,420]}
@@ -129,7 +140,7 @@ async function start(track,at=0,training=false,carry=null,opts={}){
  else modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
  try{
    await unlock()
-   const [buffer]=await Promise.all([decode(track),ready])
+   const [buffer]=await Promise.all([audioFor(track),ready])
    if(token!==generation)return
    at=Math.min(Math.max(0,at),buffer.duration-.12)
    attempt={track,at,training,carry,opts};roadScore=carry?.score??0
@@ -141,11 +152,11 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　付 喪 神':'STAGE　02　／　道 中'
    $('field').querySelector('canvas')?.blur()
    if(!carry)keys.clear()
-   state='playing';transport.play(buffer,at)
+   state='playing';transport.play(buffer,at,track==='boss'&&!run.survival?concert.loopAt:null)
    hud(at)
    if(track==='stage'){
      arrivalBuffer??=makeArrival(audio)
-     decode('boss').catch(()=>{})
+     audioFor('boss').catch(()=>{})
    }
    if(document.hidden)pause()
  }catch(err){
@@ -191,12 +202,16 @@ function finish(){
  effect(run.won?'victory':'hit')
  const title=run.won?(run.survival?'生存比較完成':'終曲落幕'):'挑戰失敗'
  const prefix=run.training?'無傷練習　':attempt.at?'跳段測試　':''
- const result=prefix+time(transport.position)+'　／　'+stamp(run.song.duration)+
+ const result=prefix+time(transport.position)+
+   (run.outro?'　／　終式作戰 '+(run.outro.at-Math.max(finaleStart,run.startedAt)).toFixed(2)+' 秒':'')+
    '\n本局分數　'+run.score+'　　擦彈　'+run.graze+
    (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*cfg.breakScore:'\n擊破燈籠　'+run.kills)+
    (run.reprises?'\n終章重奏　'+run.reprises+' 次':'')+
    (roadScore?'\n含道中分數　'+roadScore:'')
  modal('result',title,result,[['重新挑戰',retry],['時間軸',editor],['從頭挑戰 Boss',()=>start('boss')],['返回標題',home]])
+}
+function points(song){
+ return song===songs.boss?[...song.parts.slice(0,6),...acts.map((a,i)=>[boundaries[i],a])]:song.parts
 }
 function updateSeek(t){
  const song=songs[$('which').value]
@@ -204,13 +219,13 @@ function updateSeek(t){
  $('seek').value=t
  if(document.activeElement!==$('seconds'))$('seconds').value=t.toFixed(3)
  $('target').textContent=time(t)
- Array.from($('parts').children).forEach((b,i)=>b.classList.toggle('on',i===section(song,t)))
+ Array.from($('parts').children).forEach((b,i)=>b.classList.toggle('on',i===points(song).findLastIndex(([at])=>at<=t)))
 }
 function chooseTrack(t){
  const song=songs[$('which').value]
  $('parts').replaceChildren()
  $('seconds').max=$('seek').max=(song.duration-.15).toFixed(2)
- for(const [at,title] of song.parts){
+ for(const [at,title] of points(song)){
    const b=document.createElement('button')
    b.textContent=stamp(Math.round(at))+'　'+title;b.onclick=()=>updateSeek(at)
    $('parts').append(b)
@@ -234,7 +249,7 @@ function editor(){
  $('uses').value=options.uses??cfg.bombs
  $('initial').value=options.power??cfg.startPower
  $('debug').checked=run?debug:false
- chooseTrack(run?transport.position:0)
+ chooseTrack(run?(run.boss?localTime(transport.position):transport.position):0)
 }
 function cancelEdit(){
  if(prior==='result')finish()
@@ -250,6 +265,7 @@ $('seconds').oninput=e=>updateSeek(+e.target.value)
 $('seconds').onchange=e=>e.target.value=(+$('seek').value).toFixed(3)
 $('seek').oninput=e=>updateSeek(+e.target.value)
 $('boss').onclick=()=>start('boss')
+$('finale').onclick=()=>start('boss',songs.boss.parts[5][0],false,null,{power:315})
 $('stage').onclick=()=>start('stage')
 $('pause').onclick=pause;$('lab').onclick=$('developer').onclick=editor
 panel.oncancel=e=>{e.preventDefault();escape()}
@@ -294,8 +310,10 @@ function input(){
 const put=(id,value)=>{const item=$(id);if(item.textContent!==String(value))item.textContent=value}
 const beatEls=Array.from($('beats').children)
 function hud(t){
- put('timer',time(t)+' / '+stamp(run.song.duration))
- $('progress').style.width=(100*t/run.song.duration)+'%'
+ const pos=run.boss?localTime(t):t
+ put('timer',run.outro?'落幕　'+time(run.outro.elapsed)+' / '+time(run.outro.end-run.outro.at):
+   time(pos)+(run.reprises?'　循環 × '+run.reprises:' / '+stamp(run.song.duration)))
+ $('progress').style.width=(100*pos/run.song.duration)+'%'
  beatEls.forEach((el,j)=>el.classList.toggle('on',Math.floor(run.tick/2)%4===j))
  put('bar',run.song.bpm+' BPM  ·  '+(run.bar<0?'序':('第 '+(run.bar+1)+' 小節')))
  put('score',String(run.score).padStart(9,'0'))
@@ -327,10 +345,10 @@ class Rhythm extends Phaser.Scene{
    if(audio.state!=='running'){pause();return}
    const t=transport.position
    run.advance(t,input())
-   if(t>=transport.buffer.duration-.0001&&!run.over){
-     const replay=run.complete()
-     if(replay!==undefined)transport.play(transport.buffer,replay)
+   if(run.outro&&!transport.release){
+     transport.closePhrase({buffer:concert.coda,at:run.outro.tail})
    }
+   if(t>=transport.end-.0001&&!run.over)run.complete()
    hud(t)
    if(run.over)finish()
  }

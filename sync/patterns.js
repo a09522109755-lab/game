@@ -8,9 +8,14 @@ function lanterns(g,index,at){
  for(const side of [-1,1])
    g.enemies.push({x:280+side*180,y:-38,r:20,hp:22,kind:1,age:0,side,index,at,flash:0})
 }
-function curtain(g,row){
+export function corridor(g,i){
  const f=g.difficulty.finale
- const center=280+f.sway*Math.sin(row*.46)
+ return 280+f.sway*(i%2?1:-1)
+}
+function curtain(g,index){
+ const row=index%16
+ const f=g.difficulty.finale
+ const center=corridor(g,Math.floor(index/16))+12*Math.sin(.8*row)
  for(let i=0;i<f.columns;i++)for(const s of [-1,1]){
    const x=center+s*(f.halfGap+f.spacing*i)
    if(x>6&&x<554)g.fire({x,y:49},pi/2,f.speed,i===0?amber:(i+row)%4<2?lilac:rose)
@@ -44,6 +49,8 @@ export function cue(g,e){
    if(type==='section')g.enter(i)
    if(type==='rest')g.rest=true
    if(type==='return')g.rest=false
+   if(type==='act'){g.act=i;g.actAt=at}
+   if(type==='lane'&&(g.layer==='all'||g.layer==='kick')){g.laneAt=at;g.lane=i}
    if(type==='warning')g.warn=at
    if(type==='resolve')g.resolving=true
    if(type==='drop'){g.dropAt=at;g.rest=false}
@@ -71,6 +78,7 @@ export function cue(g,e){
  if(type==='cascade')return curtain(g,i)
  if(type==='kick'){
    const n=g.broken?d.broken:road?12:d.counts[g.part]
+   const waves=g.act===1
    // Alternate the late rings between a spoke and a lane on the player's bearing.
    const weave=!road&&d.stagger&&(g.part===4||g.part===6)&&!g.broken
    const tilt=weave?Math.atan2(g.player.y-p.y,g.player.x-p.x)+d.stagger*(i%2)*tau/n:
@@ -78,8 +86,18 @@ export function cue(g,e){
    for(let j=0;j<n;j++){
      const a=tilt+tau*j/n
      const bend=g.part===3&&!g.broken&&j%2?(j%4===1?.33:-.33):
-         weave&&g.part===4&&j%3===1?d.lateBend*(j%2?1:-1):0
-     g.fire(p,a,cfg.kick.speed*(g.broken?.78:1),bend?ice:rose,0,bend)
+         weave&&g.part===4&&j%3===1?d.lateBend*(j%2?1:-1):
+         waves&&j%3===0?(j%2?-.29:.29):0
+     const curve=waves&&!bend?(j%2?-.003:.003):0
+     g.fire(p,a,cfg.kick.speed*(g.broken?.78:1),bend?ice:rose,curve,bend)
+   }
+   // The opening ring alternates with a second, slower, counter-rotating fan.
+   if(g.act===0&&i%2===1){
+     for(let j=-3;j<=3;j++)g.fire(p,pi/2+j*.22,1.62,lilac,-.004)
+   }
+   if(waves){
+     for(const s of [-1,1])for(let j=0;j<4;j++)
+       g.fire(p,pi/2+s*(.18+j*.14),2.26,s>0?jade:lilac,s*.006,0,-s*.011)
    }
    // A short, slower inner arc only at selected downbeats in the climax.
    if(!road&&!g.broken&&g.part>=4&&g.dropAt===at&&d.echo){
@@ -87,7 +105,7 @@ export function cue(g,e){
        g.fire(p,pi/2+(j-(d.echo-1)/2)*.29, cfg.kick.speed*d.echoSpeed,lilac,(i%2?1:-1)*.003)
    }
  }else if(type==='snare'){
-   const n=road?3:cfg.snare.counts[g.part]
+   const n=g.act>0?5:road?3:cfg.snare.counts[g.part]
    const aim=at-g.aimAt<.4?g.angle:Math.atan2(g.player.y-p.y,g.player.x-p.x)
    for(let j=0;j<n;j++)
      g.fire(p,aim+(j-(n-1)/2)*cfg.snare.spread,cfg.snare.speed,amber)

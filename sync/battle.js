@@ -4,6 +4,7 @@ import {syncMio} from './ultimate.js'
 import {beginArrival} from './arrival.js'
 import {balance as cfg,profile,practiceLimits} from './difficulty.js'
 import {songs,eventsFor,Cursor,section,finaleStart} from './timeline.js'
+import {cadence,arrangement,loopAt,cycle} from './finale-score.js'
 import {position,cue} from './patterns.js'
 const scene={
  id:'sync',bossAt:Infinity,wave(){},
@@ -29,6 +30,7 @@ export class SyncBattle extends Battle{
    this.life=carry?.life??Math.max(1,Math.min(practiceLimits.lives,Math.floor(life)))
    this.bombs=carry?.bombs??Math.max(0,Math.min(practiceLimits.uses,Math.floor(uses??this.hero.ultimate.uses)))
    this.survival=survival;this.layer=layer;this.trace=new Trace()
+   this.act=-1;this.laneAt=-50;this.outro=null;this.startedAt=seconds
    this.epoch=0;this.reprises=0;this.defeated=false;this.rest=false
    this.power=Math.min(this.hero.maximum,Math.max(0,Math.floor(carry?.power??power)));this.chargeDamage=carry?.chargeDamage??0
    this.level=this.hero.thresholds.filter(n=>n<=this.power).length
@@ -39,7 +41,7 @@ export class SyncBattle extends Battle{
      const count=this.trace.total
      cue(this,e)
      if(!this.warming&&(this.layer==='all'||e.layer==='all'||e.layer===this.layer))
-       this.trace.record(e,this.audioAt,this.trace.total-count)
+       this.trace.record(this.epoch?{...e,at:e.at+this.epoch}:e,this.audioAt,this.trace.total-count)
    }
    // Rebuild the recent pattern without awarding HP damage, score or items.
    this.time=Math.max(0,Math.floor((seconds+offset-12)*60))
@@ -47,6 +49,7 @@ export class SyncBattle extends Battle{
    this.cursor=new Cursor(this.chart,this.clock)
    this.warming=true
    this.enter(section(this.song,this.clock))
+   if(this.part===6)this.act=this.chart.findLast(e=>e.type==='act'&&e.at<=this.clock)?.i??0
    this.advance(seconds,{})
    this.warming=false
    this.trace.peak=this.bullets.n
@@ -72,32 +75,45 @@ export class SyncBattle extends Battle{
  advance(seconds,input={}){
    // Only the decoded audio position can advance combat; display rate is irrelevant.
    this.audioAt=seconds
-   const target=Math.floor((seconds+this.offset+this.epoch)*60+1e-6)
+   const target=Math.floor((seconds+this.offset)*60+1e-6)
    while(this.time<target&&!this.over){
      this.trace.begin(this.time)
-     this.cursor.drain((this.time+1)/60-this.epoch,this.dispatch)
+     if(this.defeated){
+       this.outro.elapsed=Math.max(0,seconds-this.outro.at)
+       this.time=target
+       break
+     }
+     const next=(this.time+1)/60
+     this.cursor.drain(next-this.epoch,this.dispatch)
+     if(this.boss&&!this.survival&&next>=this.song.duration+this.epoch){
+       this.epoch=++this.reprises*cycle
+       this.cursor=new Cursor(this.chart,loopAt)
+       this.cursor.drain(next-this.epoch,this.dispatch)
+     }
      if(!this.warming)this.trace.peak=Math.max(this.trace.peak,this.bullets.n)
-     if(this.defeated){this.player.inv=2;this.player.cd=2}
      if(this.warming){
        this.player.inv=90
        this.player.cd=2
      }
      super.step(input)
-     if(this.defeated)this.shots.n=0
+     if(this.defeated)this.shots.n=this.sparks.n=0
      if(!this.life){this.over=true;this.won=false;this.endUltimate()}
    }
  }
- // Only called at the actual end of a decoded source. Finish the original
- // coda even after a quick kill. Unfinished fights replay the unedited tail.
+ // A kill schedules a real musical release. No further cue can deal damage.
+ release(){
+   this.defeated=true;this.resolving=true;this.endUltimate()
+   this.player.inv=2
+   const at=this.audioAt,tail=cadence(at)
+   const lights=this.bullets.items.slice(0,this.bullets.n).map(({x,y,c})=>({x,y,c}))
+   this.outro={at,tail,end:tail+arrangement.tailLength,elapsed:0,lights}
+   this.bullets.n=this.sparks.n=0
+ }
  complete(){
-   if(this.over||this.audioAt<this.song.duration-.002)return
-   if(this.boss&&!this.survival&&!this.defeated){
-     this.reprises++
-     this.epoch+=this.song.duration-finaleStart
-     this.cursor=new Cursor(this.chart,finaleStart)
-     this.resolving=false;this.rest=false;this.warn=-50
-     return finaleStart
-   }
+   if(this.over)return
+   if(this.boss&&this.outro){
+     if(this.audioAt<this.outro.end-.0001)return
+   }else if((this.boss&&!this.survival)||this.audioAt<this.song.duration-.002)return
    this.over=this.won=true
    this.endUltimate()
    if(this.track==='stage'){beginArrival(this);return}
@@ -114,7 +130,8 @@ export class SyncBattle extends Battle{
      this.level++;this.upgrade=84;this.event('upgrade')
    }
  }
- hurt(e,n){
+ hurt(e,n,source){
+   if(source==='petal'&&this.part===6&&this.boss)n=cfg.finalePetal
    if(!this.life||this.warming||e.dead||this.over||this.defeated)return
    if(!this.broken)this.gain(Math.min(e.hp,n))
    if(e.kind!==2){
@@ -131,10 +148,7 @@ export class SyncBattle extends Battle{
      this.score+=cfg.breakScore;this.burst(e,1,32);this.event('upgrade')
      this.gain(0,cfg.breakPower)
      if(this.breaks%cfg.breakEvery===0)this.bombs++
-     if(this.part===6){
-       this.defeated=true;this.endUltimate();this.clear()
-       this.player.inv=2
-     }
+     if(this.part===6)this.release()
    }
  }
  endUltimate(){

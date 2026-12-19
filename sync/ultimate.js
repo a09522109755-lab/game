@@ -38,7 +38,7 @@ export const senka={
      b.age++
      if(target){
        if(dist<=target.r+this.speed){
-         petals.drop(i);g.burst(b,3,4);g.hurt(target,this.damage)
+         petals.drop(i);g.burst(b,3,4);g.hurt(target,this.damage,'petal')
          if(g.defeated)return false
          continue
        }
