@@ -8,11 +8,24 @@ import threading
 from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--full', action='store_true', help='play the entire boss track in real time')
-parser.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
-parser.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
+mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
+mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
+mode.add_argument('--review', metavar='RUN', help='record both games under test-results/RUN')
+parser.add_argument('--compare', metavar='RUN', help='compare with a completed review')
+parser.add_argument('--at', nargs='+', type=float, help='up to 7 Boss seek times in seconds')
+parser.add_argument('--replay-phase', type=int, choices=range(1, 5),
+                    help='use the test-only seeded shrine replay for this spell')
 args = parser.parse_args()
+if not args.review and (args.compare or args.at or args.replay_phase):
+    parser.error('--compare, --at and --replay-phase require --review')
+if not __debug__:
+    parser.error('assertions must be enabled')
 root = Path(__file__).resolve().parents[1]
+if args.review:
+    from review import Review
+    review = Review(root, args)
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root / 'dist'))
 with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -20,7 +33,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page = browser.new_page(viewport={'width':1280, 'height':720})
     page.set_default_timeout(8000)
     errors = []
-    page.on('pageerror', lambda err: errors.append(str(err)[:150]))
+    def watch(target):
+        target.on('pageerror', lambda err: errors.append(str(err)[:300]))
+        target.on('console', lambda msg: errors.append(msg.text[:300]) if msg.type == 'error' else None)
+        target.on('requestfailed', lambda req: errors.append(f'{req.method} {req.url[:100]} {req.failure}'))
+        target.on('response', lambda res: errors.append(f'{res.status} {res.url[:100]}') if res.status >= 400 else None)
+    watch(page)
     page.add_init_script('''window.starts=[];
       const play=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...a){
@@ -29,7 +47,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
-    def jump(t,track='boss',survival=False,layer='all',preset='duet',loadout=None,short=False):
+    def jump(t,track='boss',survival=False,layer='all',preset='duet',loadout=None,short=False,training=True,debug=None):
         page.keyboard.press('t')
         page.select_option('#which',track)
         page.select_option('#preset',preset)
@@ -38,14 +56,18 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
             for field,value in zip(('lives','uses','initial'),loadout):
                 page.locator('#'+field).fill(str(value))
         page.locator('#seconds').fill(str(t))
-        page.locator('#training').check()
+        page.locator('#training').set_checked(training)
+        if debug is not None:
+            page.locator('#debug').set_checked(debug)
         page.locator('#survival').set_checked(survival)
         page.select_option('#layer',layer)
         page.locator('#actions button').first.click()
         page.wait_for_function("!document.querySelector('#panel').open")
         page.wait_for_timeout(300)
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
-    if args.screenshots:
+    if args.review:
+        review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
+    elif args.screenshots:
         # Real browser captures of the offline build. Compare the visible playfield
         # to the checked-in sprite, including after a natural arrival transition.
         import base64

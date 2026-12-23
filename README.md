@@ -2,6 +2,8 @@
 
 以 Phaser 3、Canvas 和 Web Audio 製作的和風縱向彈幕射擊遊戲。玩家操控巫女花守澪，平時自動散射，按住 Shift 可低速移動並集中火力。
 
+開發入口　[代理規範](AGENTS.md) ｜ [遊戲設計](GAME_DESIGN.md) ｜ [美術方向](ART_DIRECTION.md) ｜ [品質與驗收](QUALITY_STANDARD.md) ｜ [開發進度](ROADMAP.md)
+
 ## 目前進度
 
 | 版本 | 試玩入口 | 已完成的內容 |
@@ -109,6 +111,19 @@ node tests/balance.js 100
 前兩個指令分別執行第一關與角色測試、第二關音樂同步測試。第三個指令以三種路線各模擬 100 局。
 
 執行一般遊戲和 npm 建置時可直接使用現有音檔。若需重做配樂、分析拍點或跑瀏覽器測試，可在 Python 虛擬環境中執行 `python -m pip install -r requirements-dev.txt`。瀏覽器測試另需 Chromium，可執行 `python -m playwright install chromium`，接著執行 `python sync/browser_test.py`。
+
+### 保存改前與改後的實拍
+
+建置兩關並完成上述 Playwright 安裝後，在專案根目錄執行下列步驟。每次使用新的紀錄名稱。
+
+```sh
+python sync/browser_test.py --review before
+# 在此實作授權的變更，再重新建置
+npm run build:all
+python sync/browser_test.py --review after --compare before
+```
+
+以瀏覽器開啟 `test-results/after/index.html`，查看兩關實拍、前後對照、彈量與路線差異。自動化紀錄不代表真人評分。跳段、第一關指定招式、效能指標和停止條件見 [品質標準](QUALITY_STANDARD.md)。
 
 ## 第一關素材與音樂工具
 

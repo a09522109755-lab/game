@@ -9,7 +9,8 @@ import {SyncBattle} from './battle.js'
 import {endAt,finaleStart} from './finale-score.js'
 import {accentAt,shapeNames} from './accents.js'
 
-const dir='docs/3.3E-plus2'
+// Keep historical release tables intact unless explicitly regenerating them.
+const dir=process.argv[2]??'test-results/measure'
 fs.mkdirSync(dir,{recursive:true})
 const csv=(name,rows)=>fs.writeFileSync(dir+'/'+name+'.csv','\ufeff'+rows.map(row=>row.join(',')).join('\n')+'\n')
 const r=x=>Number(x.toFixed(3))
