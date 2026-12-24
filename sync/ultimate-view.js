@@ -34,7 +34,7 @@ function banner(c,g,cast,profile,text){
  text(c,profile.name,538,104,29,'#fff6dd','right')
  c.restore()
 }
-function sakura(c,g,cast,profile){
+function barrier(c,g,cast,profile){
  const p=g.player,t=g.clock
  c.save()
  const r=profile.range
@@ -42,7 +42,7 @@ function sakura(c,g,cast,profile){
  c.globalAlpha=Math.min(1,cast.remaining/18)
  c.beginPath();c.arc(0,0,r,0,tau)
  c.fillStyle='#ff709813';c.fill()
- c.strokeStyle=cast.absorbed===profile.limit?'#beaabc55':'#ffa5c5bc';c.lineWidth=1.5;c.stroke()
+ c.strokeStyle='#ffa5c5bc';c.lineWidth=1.5;c.stroke()
  for(let j=0;j<5;j++){
    c.rotate(tau/5)
    c.strokeStyle='#ffbad650';c.beginPath();c.ellipse(0,-r*.53,r*.3,r*.46,0,0,tau);c.stroke()
@@ -52,6 +52,10 @@ function sakura(c,g,cast,profile){
    petal(c,r*Math.cos(a),r*Math.sin(a),a+t,.85)
  }
  c.restore()
+}
+function sakura(c,g,cast,profile){
+ // Reflected petals can still be flying after the last interception.
+ if(cast.absorbed<profile.limit)barrier(c,g,cast,profile)
  for(let i=0;i<cast.petals.n;i++){
    const b=cast.petals.items[i]
    const a=Math.atan2(b.vy,b.vx)+Math.PI/2

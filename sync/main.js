@@ -161,6 +161,11 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    apply();inspect(opts.debug??false)
    $('menu').hidden=true;$('game').hidden=false;panel.close()
    $('track').textContent=run.song.title
+   $('marks').replaceChildren(...run.song.parts.slice(1).map(([at])=>{
+     const tick=document.createElement('i')
+     tick.style.left=100*at/run.song.duration+'%'
+     return tick
+   }))
    $('mode').textContent=run.survival?'生 存 比 較':training?'無 傷 練 習':track==='boss'?'BOSS　／　付 喪 神':'STAGE　02　／　道 中'
    if(run.shortFinale)$('mode').textContent+='　 試打 '+practiceLimits.shortHP+' HP'
    $('field').querySelector('canvas')?.blur()
@@ -209,6 +214,8 @@ function finish(){
    $('signal').textContent='過場保護　／　必殺停用'
    $('signal').style.color='#ffdf93'
    $('skillTime').textContent=''
+   put('section','');put('goal','');$('marks').replaceChildren()
+   beatEls.forEach(el=>el.classList.remove('on'))
    transport.play(arrivalBuffer)
    return
  }
@@ -337,21 +344,37 @@ function input(){
 }
 const put=(id,value)=>{const item=$(id);if(item.textContent!==String(value))item.textContent=value}
 const beatEls=Array.from($('beats').children)
+function progress(fraction){
+ $('progress').style.transform='scaleX('+Math.min(1,fraction)+')'
+}
 function hud(t){
  const pos=run.boss?localTime(t):t
  put('timer',run.outro?'落幕　'+time(run.outro.elapsed)+' / '+time(run.outro.end-run.outro.at):
    time(pos)+(run.reprises?'　循環 × '+run.reprises:' / '+stamp(run.song.duration)))
- $('progress').style.width=(100*pos/run.song.duration)+'%'
- beatEls.forEach((el,j)=>el.classList.toggle('on',Math.floor(run.tick/2)%4===j))
- put('bar',run.song.bpm+' BPM  ·  '+(run.bar<0?'序':('第 '+(run.bar+1)+' 小節')))
+ const release=run.outro
+ if(release&&$('marks').childElementCount)$('marks').replaceChildren()
+ const fraction=release?release.elapsed/(release.end-release.at):pos/run.song.duration
+ progress(fraction)
+ beatEls.forEach((el,j)=>el.classList.toggle('on',!release&&Math.floor(run.tick/2)%4===j))
+ put('section',release?'':(run.part+1)+'/'+run.song.parts.length+' 段')
+ put('bar',release?'尾聲　・　演奏結束':run.song.bpm+' BPM  ·  '+(run.bar<0?'序':('第 '+(run.bar+1)+' 小節')))
  put('score',String(run.score).padStart(9,'0'))
  put('life','♥'.repeat(run.life));put('bombs','◆'.repeat(run.bombs)||'—')
- put('graze',run.graze);put('breaks',run.boss?run.breaks+'/7':run.kills)
+ put('graze',run.graze);put('targetLabel',run.boss?'破防次數':'擊破妖怪')
+ put('breaks',run.boss?run.breaks:run.kills)
  const target=run.hero.thresholds[run.level]
  put('focus','Lv.'+run.level+'　'+run.hero.modes[+run.player.focus]+'　P '+run.power+(target?'/'+target:' MAX'))
  $('powerFill').style.width=(100*run.power/(target||run.power))+'%'
- const cast=run.effects.ultimate
- put('skillTime',cast?run.hero.ultimate.name+'　'+(cast.remaining/60).toFixed(1)+' s　'+(run.hero.ultimate.limit-cast.absorbed)+' 枚':'')
+ const cast=run.effects.ultimate,skill=run.hero.ultimate
+ const left=cast?skill.limit-cast.absorbed:0
+ const status=cast?.age<skill.intro?'展開':left?'餘 '+left+' 枚':'攔截耗盡'
+ put('skillTime',cast?skill.name+'　'+status+'　'+(cast.remaining/60).toFixed(1)+' s':'')
+ $('skillTime').classList.toggle('spent',!!cast&&!left)
+ const every=run.difficulty.resources.breakEvery
+ const needed=every-run.breaks%every
+ put('goal',release?'':!run.boss?'命中累積火力　・　資源帶入首領戰':
+   run.part===6?(run.survival?'生存比較　・　撐到曲終':'擊破終式血條才能取勝'):
+   needed<=6-run.part-(run.broken?1:0)?'再破防 '+needed+' 次　・　必殺技 ＋1':'保留必殺技迎戰終式')
  monitor(run,debug)
 }
 class Rhythm extends Phaser.Scene{
@@ -364,7 +387,7 @@ class Rhythm extends Phaser.Scene{
      if(run.arrival.leaving){run.arrival.resume?.();return}
      const t=run.arrival.elapsed=transport.position
      put('timer',time(t)+' / '+time(arrivalBuffer.duration))
-     $('progress').style.width=100*t/arrivalBuffer.duration+'%'
+     progress(t/arrivalBuffer.duration)
      put('bar','演出中　・　Enter 略過')
      if(t>=arrivalBuffer.duration-.0001)skip()
      return

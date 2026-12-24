@@ -38,7 +38,7 @@ aside{font-size:min(1.95vh,1.77vw);width:19em;height:min(100dvh,91vw);padding:2.
 #track{font:italic 1em Georgia;color:var(--mint)}
 #timer,#bar{font:.97em/2.4 monospace;color:#f5dea6}
 .meter{height:.32em;background:#384857}
-#progress{background:var(--gold);height:100%;box-shadow:0 0 .55em #e9be70}
+#progress{transform-origin:left;background:var(--gold);height:100%;box-shadow:0 0 .55em #e9be70}
 #beats{display:flex;margin-top:1em;gap:.4em}
 #beats b{height:.4em;flex:1;background:#344457}
 #beats .on{background:var(--mint);box-shadow:0 0 9px #6cf1de}
@@ -95,8 +95,15 @@ aside h3{margin:.16em 0 .25em}
 
 #inspector>div{white-space:pre-line}
 
-#skillTime{font-size:.88em;line-height:1.85;color:#ffb7cf}
-#skillTime:not(:empty){border-bottom:1px solid #ff97bc70}
+.song{position:relative}
+#marks{position:absolute;inset:0}
+#marks i{position:absolute;top:0;width:2px;height:100%;background:#061421}
+.phrase{font-size:.88em;white-space:nowrap;display:flex;align-items:center;justify-content:space-between}
+#section{color:var(--mint);font:1em monospace}
+.skill{font:.84em/2.4 system-ui,sans-serif;min-height:2.4em;color:#b6cdd4;font-variant-numeric:tabular-nums}
+#skillTime{color:#ffb7cf}
+#skillTime:not(:empty)+#goal{display:none}
+#skillTime.spent{color:#ffb68f}
 #skip{background:#853041}
 #bombs,#life{letter-spacing:0;font-size:1.18em}
 .practice{display:flex;gap:.6em;justify-content:space-between;font-size:.9em}

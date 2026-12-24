@@ -17,13 +17,15 @@ export function monitor(g,debug){
  const response=g.boss?cues:grove
  const age=e?g.audioAt-e.actual:Infinity
  const [caption,tint]=g.defeated?['終曲擊破　✦　殘響','#ffda80']:
+   g.wind&&g.clock-g.windAt<g.difficulty.accompaniment.lead&&!g.broken?
+     ['舉撥　・　'+shapeNames[g.wind.shape]+'將至','#ffcb87']:
+   g.rest?[g.bullets.n?'休止　・　留意殘彈':'休止　・　調整站位','#adbfce']:
    g.recovering?['破防　・　喘息','#90f9ce']:
-   g.broken&&!g.rest?[g.difficulty.accompaniment?'破防　・　返奏':'破防　・　攻勢減弱','#90f9ce']:
+   g.broken?[g.difficulty.accompaniment?'破防　・　返奏':'破防　・　攻勢減弱','#90f9ce']:
    g.clock-g.accentAt<.7?[(g.accent.tier===2?'極拍':'強拍')+'　・　'+shapeNames[g.accent.shape],'#ffb078']:
-   g.rest?['休止　・　留意殘彈','#adbfce']:
    age<.65&&response[e.type]?response[e.type]:
    g.reprises?['重奏　× '+g.reprises+'　擊破終式','#ffc783']:
-   g.part===6?['終式　・　必須擊破','#ffc783']:['聽拍　・　蓄勢','#b3cecb']
+   g.part===6&&!g.survival?['終式　・　必須擊破','#ffc783']:['聽拍　・　蓄勢','#b3cecb']
  put('signal',caption)
  signal.style.color=tint
  signal.style.background=tint+(age<.16?'34':'10')

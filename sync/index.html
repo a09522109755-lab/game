@@ -11,12 +11,12 @@
  <section class="options">
   <div class="line">第 貳 關　／　音 律 試 作</div>
   <h2>迷霧竹林</h2>
-  <div class="note">命中累積火力，破防讓攻勢減弱。<br>終曲必須擊破最後一條血量，未擊破則延續決勝段。</div>
+  <div class="note">命中累積火力，每破防三次補充一次必殺技。<br>終曲必須擊破最後一條血量，未擊破則延續決勝段。</div>
   <button class="choice primary" id="stage"><span>連續挑戰　道中 → Boss<small>In-Scale Tsugaru　・　竹林道中與登場演出</small></span><i>›</i></button>
   <button class="choice" id="boss"><span>Boss 練習<small>Ritual of the In Scale</small></span><i>›</i></button>
   <button class="choice" id="finale"><span>終式試演<small>靜寂・殘響　／　Lv.5　・　從蓄勢開始</small></span><i>›</i></button>
   <button class="choice" id="lab"><span>音樂時間軸<small>跳段練習　／　單層試聽　／　延遲校正</small></span><i>›</i></button>
-  <div class="keys">WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 千櫻結界　 ·　Esc 暫停</div>
+  <div class="keys">↑ ↓ 選擇　 ·　Z 或 Enter 確認<br>WASD 或方向鍵 移動　 ·　自動射擊<br>Shift 低速集中　 ·　X 千櫻結界　 ·　Esc 暫停</div>
   <div class="version">3.3E+2　✦　三味線付喪神　／　迷霧竹林</div>
  </section>
 </main>
@@ -27,18 +27,18 @@
   <h3>迷霧竹林</h3>
   <div id="track"></div>
   <div id="timer"></div>
-  <div class="meter"><div id="progress"></div></div>
+  <div class="meter song"><div id="progress"></div><div id="marks"></div></div>
   <div id="beats"><b></b><b></b><b></b><b></b></div>
-  <div id="bar"></div>
+  <div class="phrase"><span id="bar"></span><span id="section"></span></div>
   <div id="signal"></div>
-  <div id="skillTime"></div>
+  <div class="skill"><span id="skillTime"></span><span id="goal"></span></div>
   <div id="live">
   <div class="stats">
    <label>分數</label><strong id="score"></strong>
    <label>生命</label><strong id="life"></strong>
    <label>必殺技　X</label><strong id="bombs"></strong>
    <div><label>擦彈</label><strong id="graze"></strong></div>
-   <div><label>擊破</label><strong id="breaks"></strong></div>
+   <div><label id="targetLabel">擊破</label><strong id="breaks"></strong></div>
   </div>
   <div id="focus"></div><div class="meter"><div id="powerFill"></div></div>
   </div>
