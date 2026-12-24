@@ -124,7 +124,10 @@ const pad=n=>String(n).padStart(2,'0')
 const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
 const time=t=>stamp(t)+'.'+pad(Math.floor(t*100+1e-6)%100)
 function modal(mode,heading,report,buttons){
- state=mode;keys.clear()
+ state=mode
+ // Keyup is still delivered over a modal. Preserve held movement only on
+ // a return to the same run; a lost window cannot guarantee a keyup.
+ if(mode!=='paused'&&mode!=='edit')keys.clear()
  $('heading').textContent=heading;$('report').textContent=report
  $('editor').hidden=mode!=='edit'
  $('sound').hidden=!['edit','paused'].includes(mode)
@@ -177,7 +180,7 @@ async function start(track,at=0,training=false,carry=null,opts={}){
 function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry,attempt.opts)}
 function resume(){
  if(!run||run.over&&!run.arrival)return
- unlock();panel.close();keys.clear();state=run.arrival?'arrival':'playing';transport.resume()
+ unlock();panel.close();state=run.arrival?'arrival':'playing';transport.resume()
 }
 function pause(){
  if(state!=='playing'&&state!=='arrival')return
@@ -286,6 +289,7 @@ function escape(){
  else if(state==='playing'||state==='arrival')pause()
  else if(state!=='home')home()
 }
+const movement=code=>code.startsWith('Arrow')||code.startsWith('Shift')||/^Key[WASD]$/.test(code)
 window.addEventListener('keydown',e=>{
  const code=e.code
  if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -295,24 +299,37 @@ window.addEventListener('keydown',e=>{
  if(code==='KeyT'&&['playing','home','paused'].includes(state)){
    e.preventDefault();if(!e.repeat)editor();return
  }
- if(state==='home'&&['Enter','KeyZ'].includes(code)&&document.activeElement.tagName!=='BUTTON'){
-   e.preventDefault();if(!e.repeat)start('stage');return
+ if(e.repeat&&['Enter','Space','KeyZ'].includes(code)){
+   e.preventDefault();return
+ }
+ if(state==='home'){
+   const choices=[...$('menu').querySelectorAll('button')]
+   const index=choices.indexOf(document.activeElement)
+   if(code==='ArrowDown'||code==='ArrowUp'){
+     e.preventDefault()
+     const next=code==='ArrowDown'?index+1:index<0?-1:index-1
+     choices[(next+choices.length)%choices.length].focus()
+   }else if(code==='KeyZ'||code==='Enter'){
+     e.preventDefault();(choices[index]??$('stage')).click()
+   }
+   return
  }
  if(state==='arrival'){
    if(code==='KeyX'){e.preventDefault();return}
-   if(code.startsWith('Arrow')||code.startsWith('Shift')||/^Key[WASD]$/.test(code)){
+   if(movement(code)){
      e.preventDefault();keys.add(code)
    }
    return
  }
  if(state!=='playing')return
  if(code.startsWith('Arrow')||['Space','Enter','Tab','KeyX'].includes(code))e.preventDefault()
- keys.add(code)
+ if(movement(code))keys.add(code)
  if(code==='KeyX'&&!e.repeat)run.bomb()
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
-window.addEventListener('blur',pause)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+function lostFocus(){keys.clear();pause()}
+window.addEventListener('blur',lostFocus)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lostFocus()})
 const held=(a,b)=>keys.has(a)||keys.has(b)
 function input(){
  return {left:held('KeyA','ArrowLeft'),right:held('KeyD','ArrowRight'),up:held('KeyW','ArrowUp'),
