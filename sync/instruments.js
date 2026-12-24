@@ -8,14 +8,22 @@ export const instruments={
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
 export function moveInstrument(g,e){
- const {x,y,side,strike,lead,instrument}=e.seat,t=g.clock-strike
+ const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike
  const bell=instrument==='bells'
  const approach=clamp(-t/lead)
  const exit=clamp((t-.29)/(bell?1.8:2.53))
  // Ease in, hold for the strike, sweep through the firing lane and peel away.
+ const arch=Math.sin(Math.PI*exit)
+ if(action==='sub'){
+   // Bass drums defend the wings. Following one is an optional Power trade.
+   e.x=x+side*(100*approach**2-48*arch+245*exit**3)
+   e.y=y-(y+48)*approach**3+90*arch-290*exit**5
+   if(exit===1)e.dead=true
+   return
+ }
  const across=2*exit-1
  e.x=x+side*100*approach**2-(x-280)*(1+.52*across+.48*across**3)
- e.y=y-(y+48)*approach**3+Math.sin(Math.PI*exit)*(bell?64:132)-300*exit**7
+ e.y=y-(y+48)*approach**3+arch*(bell?200-74*row:132)-300*exit**7
  if(exit===1)e.dead=true
 }
 export function perform(g,event){

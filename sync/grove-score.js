@@ -19,11 +19,11 @@ export function orchestrate(events){
    // the centre open on entry, then offer a moving target after the answer.
    const x=280+side*(small?204-72*i:[143,192,112,163][lead%4])
    const y=small?101+16*(i%2):[160,185,196,145][lead%4]
-   const seat={instrument,side,x,y,strike:at,action:type,lead:small?.95:1.23}
+   const seat={instrument,side,x,y,row:i,strike:at,action:type,lead:small?.95:1.23}
    cue.seat=seat
    events.push({at:at-seat.lead,type:'entry',role:'visual',layer,seat})
    if(type==='snare'||type==='sub'){
-     const warning=events.find(e=>e.i===i&&e.layer===layer&&e.role==='visual'&&e.type!=='entry')
+     const warning=events.find(e=>e.i===i&&e.type===(type==='snare'?'aim':'charge'))
      warning.seat=seat
    }
  }

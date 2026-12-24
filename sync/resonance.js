@@ -24,21 +24,21 @@ export function resonance(c,g){
  }
  // The road draws its wind-ups and responses at the moving instruments.
  if(g.boss){
- if(kick<.44){
-   const s=kick/.44
-   flash(c,x,y,40+s*133,.85*(1-s),'#ff957e',4-3*s)
-   flash(c,x,y,35+s*112,.76*(1-s),'#ffe3ae')
- }
- if(snap<.24&&!g.broken){
-   c.globalAlpha=1-snap/.24
-   c.beginPath();c.moveTo(x,y)
-   c.arc(x,y,66+snap*170,g.angle-.45,g.angle+.45)
-   c.fillStyle='#ffcc7750';c.fill()
-   c.strokeStyle='#ffd589';c.stroke()
- }
- if(bass<.8){
-   for(let i=0;i<3;i++)flash(c,x,y,48+58*bass+i*12,.62*(1-bass/.8),'#ff6962',2)
- }
+   if(kick<.44){
+     const s=kick/.44
+     flash(c,x,y,40+s*133,.85*(1-s),'#ff957e',4-3*s)
+     flash(c,x,y,35+s*112,.76*(1-s),'#ffe3ae')
+   }
+   if(snap<.24&&!g.broken){
+     c.globalAlpha=1-snap/.24
+     c.beginPath();c.moveTo(x,y)
+     c.arc(x,y,66+snap*170,g.angle-.45,g.angle+.45)
+     c.fillStyle='#ffcc7750';c.fill()
+     c.strokeStyle='#ffd589';c.stroke()
+   }
+   if(bass<.8){
+     for(let i=0;i<3;i++)flash(c,x,y,48+58*bass+i*12,.62*(1-bass/.8),'#ff6962',2)
+   }
  }
  if(drop<.72){
    c.globalAlpha=.75*(1-drop/.72);c.fillStyle='#fed597'
