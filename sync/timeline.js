@@ -1,4 +1,5 @@
 // All offsets are seconds from decoded sample zero. The first bars breathe a little.
+import {orchestrate} from './grove-score.js'
 import accents from './accents.json' with {type:'json'}
 import {balance,presets,defaultPreset} from './difficulty.js'
 import {overlay} from './accents.js'
@@ -8,7 +9,7 @@ export {finaleStart}
 export const songs={
  stage:{title:'In-Scale Tsugaru',duration:60.0135,bpm:171.53,
    anchors:[[0,.545],[32,11.735],[64,22.920],[96,34.12],[160,56.51]],
-   parts:[[0,'竹影初動'],[11.735,'津輕連打'],[22.92,'燈籠列陣'],[34.12,'千鳥穿林'],[56.51,'霧散']]},
+   parts:[[0,'竹影初動'],[11.735,'津輕連打'],[22.92,'弦鈴相答'],[34.12,'千鳥穿林'],[56.51,'霧散']]},
  boss:{title:'Ritual of the In Scale',duration:endAt,bpm:168.98,
    anchors:[[0,1.820],[32,13.135],[64,24.495],[128,47.22],[192,69.95],[288,104.04],[352,126.75],[448,160.845],...boundaries.map((t,i)=>[508+i*32,t])],
    // Start, title, HP. Defeating this layer suppresses secondary volleys until the next phrase.
@@ -72,7 +73,10 @@ export function chartFor(id,preset=presets[defaultPreset]){
    transition(179.31,'warning')
    finaleScore(push,preset,balance,accents.boss.hat)
    if(preset.accompaniment)overlay(events,song.parts,song.duration,preset.accompaniment,loopAt)
- }else transition(59.15,'resolve')
+ }else{
+   orchestrate(events)
+   transition(59.15,'resolve')
+ }
  return events.sort((a,b)=>a.at-b.at||priority[a.role]-priority[b.role])
 }
 const bossCharts=new Map(Object.values(presets).map(p=>[p,chartFor('boss',p)]))

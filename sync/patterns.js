@@ -1,3 +1,4 @@
+import {perform} from './instruments.js'
 import {corridor} from './gates.js'
 export {corridor}
 import {accentAt} from './accents.js'
@@ -7,10 +8,6 @@ const pi=Math.PI,tau=pi*2
 const rose=0,amber=1,jade=2,lilac=3,ice=4,orb=5
 export function position(t){
  return {x:280+108*Math.sin(t*1.02)*Math.sin(.42*t),y:140+17*Math.sin(t*1.77)}
-}
-function lanterns(g,index,at){
- for(const side of [-1,1])
-   g.enemies.push({x:280+side*180,y:-38,r:20,hp:22,kind:1,age:0,side,index,at,flash:0})
 }
 function curtain(g,index){
  const row=index%16
@@ -24,7 +21,6 @@ function curtain(g,index){
 function pulse(g,type,i,at){
  if(type==='bar'){
    g.bar=i;g.barAt=at
-   if(!g.boss&&i%2===0&&at<55)lanterns(g,i,at)
    return
  }
  g.tick=i;g.beatAt=at
@@ -59,12 +55,12 @@ export function cue(g,e){
  if(layer==='bpm')return pulse(g,type,i,at)
  if(g.layer!=='all'&&layer!==g.layer)return
  if(type==='hat'){g.lastGlint=at;return}
- const road=!g.boss,d=g.difficulty
- const p=g.boss?position(at):{x:i%2?127:433,y:102}
+ if(!g.boss)return perform(g,e)
+ const d=g.difficulty,p=position(at)
  if(type==='wind'){g.windAt=at;g.wind=e.mark;return}
  if(type==='charge'){g.charge=at;g.chargeX=p.x;return}
  if(type==='aim'){
-   g.aimAt=at;g.aimX=p.x;const lead=road?0:d.aimLead
+   g.aimAt=at;g.aimX=p.x;const lead=d.aimLead
    const target=Math.max(18,Math.min(542,g.player.x+lead*g.player.dx))
    g.angle=Math.atan2(g.player.y-p.y,target-p.x);return
  }
@@ -79,7 +75,7 @@ export function cue(g,e){
  if(type==='melody')g.pluck=at
  if(type==='snare')g.snap=at
  if(type==='sub')g.bass=at
- if(!road&&d.accompaniment&&(type==='kick'||type==='sub')){
+ if(d.accompaniment&&(type==='kick'||type==='sub')){
    const mark=accentAt.get(e.at)
    if(mark)accent(g,p,mark,at)
  }
@@ -88,12 +84,12 @@ export function cue(g,e){
  if(g.broken&&type!=='kick'&&!(type==='melody'&&d.brokenPairs))return
  if(type==='cascade')return curtain(g,i)
  if(type==='kick'){
-   const n=g.broken?d.broken:road?12:d.counts[g.part]
+   const n=g.broken?d.broken:d.counts[g.part]
    const waves=g.act===1
    // Alternate the late rings between a spoke and a lane on the player's bearing.
-   const weave=!road&&d.stagger&&(g.part===4||g.part===6)&&!g.broken
+   const weave=d.stagger&&(g.part===4||g.part===6)&&!g.broken
    const tilt=weave?Math.atan2(g.player.y-p.y,g.player.x-p.x)+d.stagger*(i%2)*tau/n:
-     i*.37+(road?0:d.stagger*(i%2)*tau/n)
+     i*.37+(d.stagger*(i%2)*tau/n)
    for(let j=0;j<n;j++){
      const a=tilt+tau*j/n
      const bend=g.part===3&&!g.broken&&j%2?(j%4===1?.33:-.33):
@@ -111,25 +107,25 @@ export function cue(g,e){
        g.fire(p,pi/2+s*(.18+j*.14),2.26,s>0?jade:lilac,s*.006,0,-s*.011)
    }
    // A short, slower inner arc only at selected downbeats in the climax.
-   if(!road&&!g.broken&&g.part>=4&&g.dropAt===at&&d.echo){
+   if(!g.broken&&g.part>=4&&g.dropAt===at&&d.echo){
      for(let j=0;j<d.echo;j++)
        g.fire(p,pi/2+(j-(d.echo-1)/2)*.29, cfg.kick.speed*d.echoSpeed,lilac,(i%2?1:-1)*.003)
    }
  }else if(type==='snare'){
-   const n=g.act>0?5:road?3:cfg.snare.counts[g.part]
+   const n=g.act>0?5:cfg.snare.counts[g.part]
    const aim=at-g.aimAt<.4?g.angle:Math.atan2(g.player.y-p.y,g.player.x-p.x)
    // Keep the telegraphed centre straight. Only the two outer shots peel
    // away in the late phrases, leaving the inner lanes open.
    for(let j=0;j<n;j++){
      const offset=j-(n-1)/2
-     const edge=!road&&g.part>=3&&Math.abs(offset)===(n-1)/2
+     const edge=g.part>=3&&Math.abs(offset)===(n-1)/2
      g.fire(p,aim+offset*cfg.snare.spread,cfg.snare.speed,amber,edge?Math.sign(offset)*(d.fanCurve??0):0)
    }
  }else if(type==='sub'){
-   for(const s of [-1,1])g.fire(p,pi/2+s*(.29+.095*Math.sin(at)+(road?0:d.subSpread*Math.cos(at*1.2))),cfg.sub.speed,orb,s*.00065)
+   for(const s of [-1,1])g.fire(p,pi/2+s*(.29+.095*Math.sin(at)+(d.subSpread*Math.cos(at*1.2))),cfg.sub.speed,orb,s*.00065)
  }else if(type==='melody'){
    const {speed,curve}=cfg.melody
-   const weave=!road&&!g.broken&&g.part>=3&&g.part!==5
+   const weave=!g.broken&&g.part>=3&&g.part!==5
    const pairs=g.broken?d.brokenPairs:weave&&d.weavePairs?d.weavePairs:cfg.melody.pairs
    for(const s of [-1,1])for(let j=0;j<pairs;j++){
      const bend=curve*s*(i%2?1:-1)

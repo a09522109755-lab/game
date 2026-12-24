@@ -22,7 +22,8 @@ export function resonance(c,g){
    c.restore()
    return
  }
- if(!g.boss)for(const px of [127,433])flash(c,px,102,16,.5,'#ffda91')
+ // The road draws its wind-ups and responses at the moving instruments.
+ if(g.boss){
  if(kick<.44){
    const s=kick/.44
    flash(c,x,y,40+s*133,.85*(1-s),'#ff957e',4-3*s)
@@ -37,6 +38,7 @@ export function resonance(c,g){
  }
  if(bass<.8){
    for(let i=0;i<3;i++)flash(c,x,y,48+58*bass+i*12,.62*(1-bass/.8),'#ff6962',2)
+ }
  }
  if(drop<.72){
    c.globalAlpha=.75*(1-drop/.72);c.fillStyle='#fed597'

@@ -1,3 +1,4 @@
+import {moveInstrument} from './instruments.js'
 import {bearing} from './gates.js'
 import {Battle,distance} from '../src/battle.js'
 import {Trace} from './trace.js'
@@ -12,12 +13,7 @@ const scene={
  move(g,e){
    e.age++
    if(e.kind===2)Object.assign(e,position(g.clock))
-   else{
-     const t=g.clock-e.at
-     e.x=280+e.side*(154-162*Math.sin(t*1.65+e.index*.36))
-     e.y=-30+Math.min(t,1)*191+Math.max(0,t-1.52)*395
-     if(e.y>850)e.dead=true
-   }
+   else moveInstrument(g,e)
  }
 }
 export class SyncBattle extends Battle{
@@ -146,7 +142,7 @@ export class SyncBattle extends Battle{
    if(e.kind!==2){
      e.hp-=n;e.flash=3;this.score+=n*10
      if(e.hp<=0){
-       e.dead=true;this.score+=600;this.kills++;this.burst(e,1,20);this.event('pop')
+       e.dead=true;this.score+=600;this.kills++;this.burst(e,e.spark,20);this.event('pop')
      }
      return
    }

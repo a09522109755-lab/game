@@ -5,13 +5,13 @@ import {createViews} from '../src/characters/views.js'
 import {bossSprite,ready as artReady} from './boss-art.js'
 import {ultimateView,ready as heroReady} from './ultimate-view.js'
 import {drawArrival} from './arrival-view.js'
-import lantern from '../assets/unit2.png'
+import {makeInstruments} from './instrument-view.js'
 import grove from './bamboo.webp'
 
 const W=560,H=800,tau=2*Math.PI
 const load=url=>{const im=new Image();im.src=url;return im}
-const bg=load(grove),lamp=load(lantern)
-export const ready=Promise.all([artReady,heroReady,bg.decode(),lamp.decode()])
+const bg=load(grove)
+export const ready=Promise.all([artReady,heroReady,bg.decode()])
 function stamp(w,h,draw){
  const out=document.createElement('canvas')
  out.width=w;out.height=h
@@ -30,6 +30,7 @@ function circle(c,x,y,r,stroke,width=1){
 function sprite(c,im,x,y,w,angle=0){
  c.save();c.translate(x,y);c.rotate(angle);c.drawImage(im,-w/2,-w/2,w,w);c.restore()
 }
+const instrument=makeInstruments(stamp)
 const views=createViews({stamp,glow,circle,sprite,W,H})
 const colors=['#ff2559','#ffa930','#18e5bd','#b46bff','#78d2ff','#ff3754','#ff5282','#61ddff','#af94ff']
 const balls=colors.map((col,i)=>{
@@ -145,11 +146,7 @@ export function draw(c,g){
  drawNotes(c,g,true)
  for(const e of g.enemies){
    if(e.kind===2){bossSprite(c,g,e);continue}
-   const im=lamp,w=54
-   if(g.defeated)c.globalAlpha=Math.max(0,1-(t-g.breakAt)*1.6)
-   sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2))
-   c.globalAlpha=1
-   if(!g.defeated&&e.flash){c.save();c.globalAlpha=.18;c.globalCompositeOperation='lighter';sprite(c,im,e.x,e.y,w,.06*Math.sin(t*2));c.restore()}
+   instrument(c,g,e)
  }
  if(g.outro)fallingLights(c,g)
  view.body(c,g)
