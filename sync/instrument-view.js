@@ -122,11 +122,13 @@ function tassel(c){
 const clamp=x=>Math.max(0,Math.min(1,x))
 // One transparent frame per musician. Offsets put the instrument near the
 // emission point. All motion uses the score clock, including after a seek.
+// Display pixels including the transparent margin. Offsets are local to
+// the mirrored pose. Warning rings and bullet origins stay at the actor.
 const framing={
- flute:{width:108,x:0,y:7},
- drum:{width:112,x:-3,y:-5},
- lute:{width:104,x:-4,y:-3},
- bells:{width:64,x:1,y:2}
+ flute:{width:76,x:0,y:1},
+ drum:{width:82,x:-5,y:1},
+ lute:{width:74,x:1,y:0},
+ bells:{width:56,x:1,y:-2}
 }
 function spirit(c,id,sheet,t,played,flash,wave,lift,hit){
  c.save()
@@ -134,37 +136,40 @@ function spirit(c,id,sheet,t,played,flash,wave,lift,hit){
  if(sheet.frames===1){
    const {width,x,y}=framing[id]
    if(id==='flute'){
-     c.rotate(.04*wave-.1*lift+.07*hit)
-     c.translate(-3*hit,-4*lift)
+     c.translate(-2*hit,wave*1.5-4*lift-2*hit)
+     c.rotate(.052*wave+.105*lift-.09*hit)
    }else if(id==='drum'){
-     c.translate(0,-5*lift+3*hit)
-     c.rotate(.025*wave+.09*lift-.12*hit)
+     c.translate(0,-wave-5*lift+3*hit)
+     c.rotate(.018*wave-.052*lift+.065*hit)
+     c.scale(1+.035*hit,1-.045*hit)
    }else if(id==='lute'){
-     c.rotate(.04*wave-.13*lift+.15*hit)
-     c.translate(4*hit,-2*lift)
+     c.rotate(.04*wave-.15*lift+.17*hit)
+     c.translate(3*hit,-2*lift)
    }else{
-     c.rotate(.12*wave-.32*lift+.44*hit)
-     c.translate(0,-4*lift)
+     // Swing from the bow and let the bells recoil on the offbeat.
+     c.translate(0,-13-3*lift)
+     c.rotate(.1*wave-.23*lift+.34*hit)
+     c.translate(0,13)
    }
    c.translate(x,y)
    c.scale(width/100,width/100)
  }
  drawSheet(c,sheet,t,played,flash)
  if(hit&&sheet.frames===1){
-   // Thin strokes are attached to the painted instruments, not projectiles.
+   // Local coordinates on the pixel sheet, in hundredths of a frame.
    c.globalAlpha*=hit
    if(id==='drum'){
-     oval(c,10,3,9+8*(1-hit),10+8*(1-hit),null,'#ffcf9f',1.7)
+     oval(c,19,-3,11+7*(1-hit),14+8*(1-hit),null,'#ffedab',2)
    }else if(id==='flute'){
-     line(c,'M-24 -1 Q-32 4 -40 1 M-25 2 Q-32 7 -36 6',aqua,1.4)
+     line(c,'M-26 8 Q-34 14 -43 11 M-26 11 Q-34 17 -40 16',aqua,1.7)
    }else if(id==='lute'){
-     for(const x of [-3,0,3]){
+     for(const x of [-2,0,2]){
        c.save();c.translate(x,0)
-       line(c,'M12 -16 Q'+(6+4*Math.sin(100*t))+' 1 -2 15',rice,1)
+       line(c,'M22 -24 Q'+(8+4*Math.sin(100*t))+' -7 -5 10',rice,1.3)
        c.restore()
      }
    }else{
-     line(c,'M-23 0 Q-28 9 -17 16 M11 -4 Q16 4 10 9',gold,2)
+     line(c,'M-25 1 Q-28 13 -17 19 M15 1 Q18 12 11 19',gold,2.6)
    }
  }
  c.restore()
@@ -222,7 +227,7 @@ export function makeInstruments(stamp,art){
      }
    }
    pose()
-   const accent=e.flash ? .32 : art[instrument]?.frames===1 ? .16*lift : 0
+   const accent=e.flash ? .42 : art[instrument]?.frames===1 ? .1*lift : 0
    if(accent){c.globalAlpha=accent;c.globalCompositeOperation='lighter';pose()}
    c.restore()
    // Keep the original warning visible over transparent ribbons. Its centre
