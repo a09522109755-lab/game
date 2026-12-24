@@ -134,7 +134,7 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 ### 道中、登場與 Boss
 
 - 只有 stage 譜面呼叫 [grove-score.js](sync/grove-score.js)。它將既有攻擊和警告綁到同一個演奏位置，加入選定的鈴音與入場事件。共享譜面不持有本局生命或擊破狀態。每局的 [instruments.js](sync/instruments.js) 依事件找到仍存活的演奏者，移動、接觸、射擊與傷害仍走共用戰鬥流程。BPM 測試層除外。
-- [instrument-art.js](sync/instrument-art.js) 只處理素材註冊和分格。[instrument-view.js](sync/instrument-view.js) 根據戰鬥秒數繪製動作與預警。四個欄位目前皆為 null，沿用暫定圖。[交件規格](docs/ensemble/ART.md) 與敵人半徑獨立。
+- [instrument-assets.js](sync/instrument-assets.js) 在瀏覽器端註冊四張透明圖。[instrument-art.js](sync/instrument-art.js) 負責解碼和分格。[instrument-view.js](sync/instrument-view.js) 以原譜面時刻繪製動作與預警，缺圖才使用備用圖。[交件規格](docs/ensemble/ART.md) 與敵人半徑獨立。
 
 - `sync/main.js` 只使用一個 Transport。道中曲解碼後預載 Boss 曲。道中播放至尾端才呼叫 `SyncBattle.complete()`，結束該場模擬並建立 `arrival`。此時尚未結算剩餘資源。殘彈轉為只讀的光點座標，停止射擊、碰撞、敵人更新與 X 消耗。
 - `sync/arrival-sound.js` 產生 6.4 秒立體聲撥弦緩衝，使用音效音量。登場與 `sync/arrival-view.js` 都以這段音源的位置計時。暫停保留位置，略過與自然結束共用 `leaveArrival`，先停止舊音源再由零秒播放 Boss 曲。保留播放時鐘與譜面原點，過場時長不加入 Boss 拍點。

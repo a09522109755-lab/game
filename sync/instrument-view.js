@@ -126,7 +126,7 @@ const framing={
  flute:{width:108,x:0,y:7},
  drum:{width:112,x:-3,y:-5},
  lute:{width:104,x:-4,y:-3},
- bells:{width:76,x:1,y:2}
+ bells:{width:64,x:1,y:2}
 }
 function spirit(c,id,sheet,t,played,flash,wave,lift,hit){
  c.save()
@@ -183,7 +183,8 @@ export function makeInstruments(stamp,art){
      c.restore()
    }
    c.save();c.translate(Math.round(e.x),Math.round(e.y))
-   if(t<0&&t>-.54){
+   function warning(){
+     if(t>=0||t<=-.54)return
      const col=action==='sub'?'#ff8075':instrument==='flute'?aqua:instrument==='bells'?'#ffbcff':gold
      const r=(instrument==='bells'?22:35)-16*t
      oval(c,0,0,r,r,null,col+'99',1.4)
@@ -197,6 +198,7 @@ export function makeInstruments(stamp,art){
      oval(c,0,0,34+58*(1-hit),34+58*(1-hit),null,
        instrument==='drum'?'#ff957e':rice,hit*3)
    }
+   c.save()
    c.translate(e.flash?2:0,wave*2+hit*3)
    c.scale(-side,1)
    function pose(){
@@ -220,7 +222,12 @@ export function makeInstruments(stamp,art){
      }
    }
    pose()
-   if(e.flash){c.globalAlpha=.32;c.globalCompositeOperation='lighter';pose()}
+   const accent=e.flash ? .32 : art[instrument]?.frames===1 ? .16*lift : 0
+   if(accent){c.globalAlpha=accent;c.globalCompositeOperation='lighter';pose()}
+   c.restore()
+   // Keep the original warning visible over transparent ribbons. Its centre
+   // is independent of the mirroring, recoil and sway above.
+   warning()
    c.restore()
  }
 }
