@@ -29,7 +29,7 @@ for(const shift of [1,0])for(const x of [0,-1,1])for(const y of [0,-1,1]){
 }
 // B: delayed tracking of on-screen centroids only. No type-specific future
 // turns, spawn times, chart, ground truth velocities or unseen projectiles.
-function observe(g,last){
+export function observe(g,last){
  const dots=[],seen=new Map()
  for(let i=0;i<g.bullets.n;i++){
    const b=g.bullets.items[i]
@@ -60,7 +60,7 @@ function predict(g){
 }
 // Plan 100 ms key holds. Prune similar positions, never interpolate player
 // shortcuts. Every accepted witness must subsequently pass a full key replay.
-function steer(g,delayed,gate){
+export function steer(g,delayed,gate){
  const {player:p,hero}=g
  const exact=delayed?null:predict(g)
  const depth=delayed?6:13,width=delayed?8:14

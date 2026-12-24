@@ -12,6 +12,7 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
+mode.add_argument('--grove', type=Path, help='capture a damage-enabled continuous road and its handoff')
 mode.add_argument('--waves', type=Path, help='observe the unbroken finale and one full reprise, training only')
 mode.add_argument('--review', metavar='RUN', help='record both games under test-results/RUN')
 parser.add_argument('--compare', metavar='RUN', help='compare with a completed review')
@@ -68,6 +69,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
     if args.review:
         review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
+    elif args.grove:
+        from grove_review import capture
+        capture(page, args.grove, errors)
     elif args.waves:
         # Visual inspection only. No claim about dodging is based on this run.
         from review import PROBE, VIEW, measure
