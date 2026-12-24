@@ -1,3 +1,4 @@
+import {sheets} from './instrument-assets.js'
 import {loadSheets} from './instrument-art.js'
 import {announce,actView,fallingLights,phaseInfo} from './finale-view.js'
 import {resonance,telegraph,stageImpulse} from './resonance.js'
@@ -13,7 +14,7 @@ const W=560,H=800,tau=2*Math.PI
 const load=url=>{const im=new Image();im.src=url;return im}
 const bg=load(grove)
 const roadArt={}
-export const ready=Promise.all([artReady,heroReady,bg.decode(),loadSheets().then(s=>Object.assign(roadArt,s))])
+export const ready=Promise.all([artReady,heroReady,bg.decode(),loadSheets(sheets).then(s=>Object.assign(roadArt,s))])
 function stamp(w,h,draw){
  const out=document.createElement('canvas')
  out.width=w;out.height=h

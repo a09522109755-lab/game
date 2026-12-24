@@ -1,8 +1,5 @@
-// Art-only registry. Import a transparent PNG/WebP here, then replace one
-// null with the imported URL. No sheet is approved yet. See docs/ensemble/ART.md.
-export const sheets={flute:null,drum:null,lute:null,bells:null}
-
-export async function loadSheets(sources=sheets,create=()=>new Image()){
+// See docs/ensemble/ART.md for registration and the single-frame trial.
+export async function loadSheets(sources={},create=()=>new Image()){
  const atlas={}
  await Promise.all(Object.entries(sources).map(async ([id,url])=>{
    if(!url)return

@@ -1,5 +1,5 @@
 import {drawSheet} from "./instrument-art.js"
-// All four procedural illustrations are temporary playtest art.
+// Fallback illustrations for missing or invalid sheets.
 // Paint the lacquer, masks and metal once at battle scale. Pivot the playing
 // parts independently of the body. Coordinates are local to the instrument.
 const ink='#210f29',rice='#fff4d3',gold='#ffc264',red='#c72948',aqua='#8cffe2'
@@ -120,6 +120,55 @@ function tassel(c){
  oval(c,0,0,3.5,3.5,gold)
 }
 const clamp=x=>Math.max(0,Math.min(1,x))
+// One transparent frame per musician. Offsets put the instrument near the
+// emission point. All motion uses the score clock, including after a seek.
+const framing={
+ flute:{width:108,x:0,y:7},
+ drum:{width:112,x:-3,y:-5},
+ lute:{width:104,x:-4,y:-3},
+ bells:{width:76,x:1,y:2}
+}
+function spirit(c,id,sheet,t,played,flash,wave,lift,hit){
+ c.save()
+ c.imageSmoothingEnabled=true
+ if(sheet.frames===1){
+   const {width,x,y}=framing[id]
+   if(id==='flute'){
+     c.rotate(.04*wave-.1*lift+.07*hit)
+     c.translate(-3*hit,-4*lift)
+   }else if(id==='drum'){
+     c.translate(0,-5*lift+3*hit)
+     c.rotate(.025*wave+.09*lift-.12*hit)
+   }else if(id==='lute'){
+     c.rotate(.04*wave-.13*lift+.15*hit)
+     c.translate(4*hit,-2*lift)
+   }else{
+     c.rotate(.12*wave-.32*lift+.44*hit)
+     c.translate(0,-4*lift)
+   }
+   c.translate(x,y)
+   c.scale(width/100,width/100)
+ }
+ drawSheet(c,sheet,t,played,flash)
+ if(hit&&sheet.frames===1){
+   // Thin strokes are attached to the painted instruments, not projectiles.
+   c.globalAlpha*=hit
+   if(id==='drum'){
+     oval(c,10,3,9+8*(1-hit),10+8*(1-hit),null,'#ffcf9f',1.7)
+   }else if(id==='flute'){
+     line(c,'M-24 -1 Q-32 4 -40 1 M-25 2 Q-32 7 -36 6',aqua,1.4)
+   }else if(id==='lute'){
+     for(const x of [-3,0,3]){
+       c.save();c.translate(x,0)
+       line(c,'M12 -16 Q'+(6+4*Math.sin(100*t))+' 1 -2 15',rice,1)
+       c.restore()
+     }
+   }else{
+     line(c,'M-23 0 Q-28 9 -17 16 M11 -4 Q16 4 10 9',gold,2)
+   }
+ }
+ c.restore()
+}
 export function makeInstruments(stamp,art){
  const atlas={}
  for(const [id,draw] of Object.entries({drum,lute,flute,bells,pipe,stick,pick,tassel}))
@@ -152,7 +201,7 @@ export function makeInstruments(stamp,art){
    c.scale(-side,1)
    function pose(){
      const sheet=art[instrument]
-     if(sheet)return drawSheet(c,sheet,t,e.played,e.flash)
+     if(sheet)return spirit(c,instrument,sheet,t,e.played,e.flash,wave,lift,hit)
      if(instrument==='drum'){
        part('tassel',0,23,sway)
        part('drum',0,0,sway*.2)
