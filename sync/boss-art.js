@@ -1,4 +1,4 @@
-import portrait from './portrait.png'
+import portrait from './umbrella.png'
 import pluck from './Pluck.png'
 import drop from './Drop.png'
 import defeat from './Defeat.png'
@@ -87,7 +87,12 @@ export function drawPose(c,pose,x,y,w,t,impact=0){
  c.drawImage(im,-iw/2,-ih/2,iw,ih)
  c.restore()
 }
-export function hasPortrait(){return !!images.portrait}
+export function arrivalPortrait(){return images.portrait}
+export function drawArrivalIdle(c,{x,y}){
+ const half=spriteSize/2
+ c.drawImage(frames.idle.rim,x-half-8,y-half-8)
+ c.drawImage(frames.idle.cels[0],x-half,y-half)
+}
 
 function aura(c,m){
  if(!m.bass&&!m.drop)return
