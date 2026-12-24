@@ -1,3 +1,4 @@
+import {loadSheets} from './instrument-art.js'
 import {announce,actView,fallingLights,phaseInfo} from './finale-view.js'
 import {resonance,telegraph,stageImpulse} from './resonance.js'
 import {balance} from './difficulty.js'
@@ -11,7 +12,8 @@ import grove from './bamboo.webp'
 const W=560,H=800,tau=2*Math.PI
 const load=url=>{const im=new Image();im.src=url;return im}
 const bg=load(grove)
-export const ready=Promise.all([artReady,heroReady,bg.decode()])
+const roadArt={}
+export const ready=Promise.all([artReady,heroReady,bg.decode(),loadSheets().then(s=>Object.assign(roadArt,s))])
 function stamp(w,h,draw){
  const out=document.createElement('canvas')
  out.width=w;out.height=h
@@ -30,7 +32,7 @@ function circle(c,x,y,r,stroke,width=1){
 function sprite(c,im,x,y,w,angle=0){
  c.save();c.translate(x,y);c.rotate(angle);c.drawImage(im,-w/2,-w/2,w,w);c.restore()
 }
-const instrument=makeInstruments(stamp)
+const instrument=makeInstruments(stamp,roadArt)
 const views=createViews({stamp,glow,circle,sprite,W,H})
 const colors=['#ff2559','#ffa930','#18e5bd','#b46bff','#78d2ff','#ff3754','#ff5282','#61ddff','#af94ff']
 const balls=colors.map((col,i)=>{

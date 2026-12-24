@@ -1,3 +1,5 @@
+import {drawSheet} from "./instrument-art.js"
+// All four procedural illustrations are temporary playtest art.
 // Paint the lacquer, masks and metal once at battle scale. Pivot the playing
 // parts independently of the body. Coordinates are local to the instrument.
 const ink='#210f29',rice='#fff4d3',gold='#ffc264',red='#c72948',aqua='#8cffe2'
@@ -118,7 +120,7 @@ function tassel(c){
  oval(c,0,0,3.5,3.5,gold)
 }
 const clamp=x=>Math.max(0,Math.min(1,x))
-export function makeInstruments(stamp){
+export function makeInstruments(stamp,art){
  const atlas={}
  for(const [id,draw] of Object.entries({drum,lute,flute,bells,pipe,stick,pick,tassel}))
    atlas[id]=stamp(100,100,c=>{c.lineJoin='round';draw(c)})
@@ -149,6 +151,8 @@ export function makeInstruments(stamp){
    c.translate(e.flash?2:0,wave*2+hit*3)
    c.scale(-side,1)
    function pose(){
+     const sheet=art[instrument]
+     if(sheet)return drawSheet(c,sheet,t,e.played,e.flash)
      if(instrument==='drum'){
        part('tassel',0,23,sway)
        part('drum',0,0,sway*.2)

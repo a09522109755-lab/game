@@ -13,6 +13,7 @@ mode.add_argument('--full', action='store_true', help='play the entire boss trac
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
 mode.add_argument('--grove', type=Path, help='capture a damage-enabled continuous road and its handoff')
+mode.add_argument('--grove-poses', type=Path, help='capture unscaled native canvases at four attack cues')
 mode.add_argument('--waves', type=Path, help='observe the unbroken finale and one full reprise, training only')
 mode.add_argument('--review', metavar='RUN', help='record both games under test-results/RUN')
 parser.add_argument('--compare', metavar='RUN', help='compare with a completed review')
@@ -69,6 +70,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
     if args.review:
         review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
+    elif args.grove_poses:
+        from grove_review import poses
+        poses(page, args.grove_poses)
     elif args.grove:
         from grove_review import capture
         capture(page, args.grove, errors)
@@ -106,9 +110,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         def capture(name):
             page.screenshot(path=str(folder / (name+'.png')))
             print(name, page.locator('#timer').text_content())
-        def verify_sprite():
+        def prepare_reference():
+            # Decode before starting playback. Encoding a full screenshot or
+            # uploading the PNG first can move the actor out of the idle ROI.
             png = base64.b64encode((root/'sync/shamisen-sprite.png').read_bytes()).decode()
-            match = page.evaluate("""async png => {
+            page.evaluate("""async png => {
               const im=new Image()
               im.src='data:image/png;base64,'+png
               await im.decode()
@@ -118,8 +124,6 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
               c.imageSmoothingQuality='high'
               c.drawImage(im,0,0,130,130)
               const pixels=c.getImageData(0,0,130,130).data
-              const field=document.querySelector('#field canvas').getContext('2d')
-              const frame=field.getImageData(0,0,560,800).data
               // Allow 20 colour levels per channel on average for hit flashes
               // and differences between GPU and CPU image resampling.
               const samples=[]
@@ -127,26 +131,33 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
                 const i=(y*130+x)*4
                 if(pixels[i+3]>250)samples.push([i,(y*560+x)*4])
               }
-              if(samples.length<100)return 0
-              let best=0
-              for(let y=53;y<=104;y++)for(let x=200;x<=258;x++){
-                let count=0
-                for(const [a,b] of samples){
-                  const k=b+4*(x+560*y)
-                  if(Math.abs(pixels[a]-frame[k])+Math.abs(pixels[a+1]-frame[k+1])+
-                     Math.abs(pixels[a+2]-frame[k+2])<60)count++
+              window.matchIdleQA=()=>{
+                const field=document.querySelector('#field canvas').getContext('2d')
+                const frame=field.getImageData(0,0,560,800).data
+                if(samples.length<100)return 0
+                let best=0
+                for(let y=53;y<=104;y++)for(let x=200;x<=258;x++){
+                  let count=0
+                  for(const [a,b] of samples){
+                    const k=b+4*(x+560*y)
+                    if(Math.abs(pixels[a]-frame[k])+Math.abs(pixels[a+1]-frame[k+1])+
+                       Math.abs(pixels[a+2]-frame[k+2])<60)count++
+                  }
+                  best=Math.max(count,best)
                 }
-                best=Math.max(count,best)
+                return best/samples.length
               }
-              return best/samples.length
             }""",png)
+        def verify_sprite():
+            match = page.evaluate("matchIdleQA()")
             print('Visible sprite match', match)
             assert match>.85
+        prepare_reference()
         page.click('#boss')
         page.wait_for_selector('#game:visible')
         page.wait_for_timeout(150)
-        capture('idle')
         verify_sprite()
+        capture('idle')
         assert page.locator('#life').text_content()=='♥♥♥♥♥'
         assert page.locator('#bombs').text_content()=='◆◆◆'
         page.wait_for_timeout(2450)

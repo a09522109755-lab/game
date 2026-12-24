@@ -688,3 +688,99 @@ test('a delayed visual pilot can replay through the entire reprise with no guard
  assert.ok(sample.clear)
  assert.deepEqual(run(sample.pos,sample.mode,sample.codes),sample)
 })
+
+test('grove: every attack has one live musician, rests and raw Hats are silent',()=>{
+ const g=new SyncBattle('stage',0,{training:true})
+ g.hero.fire=()=>{}
+ const hits=charts.stage.filter(e=>['primary','secondary'].includes(e.role))
+ const bells=hits.filter(e=>e.type==='bell')
+ assert.equal(bells.length,13)
+ assert.ok(bells.every(b=>charts.stage.some(e=>e.type==='hat'&&e.at===b.at)))
+ assert.equal(new Set(hits.map(e=>e.at)).size,hits.length)
+ assert.equal(charts.stage.filter(e=>e.type==='entry').length,hits.length)
+ const issue=g.dispatch,heard=[]
+ g.dispatch=event=>{
+   const before=g.trace.total
+   const actor=event.seat&&g.enemies.find(e=>e.seat===event.seat)
+   issue(event)
+   if(g.trace.total===before)return
+   assert.ok(actor&&actor.played&&!actor.dead&&actor.age>=50)
+   assert.ok(Math.hypot(actor.x-event.seat.x,actor.y-event.seat.y)<1)
+   assert.ok(!score.stage.rests.some(([a,b])=>event.at>=a&&event.at<b))
+   if(event.type==='snare')assert.ok(Number.isFinite(actor.angle))
+   if(event.type==='sub')assert.ok(actor.charging)
+   heard.push(event)
+ }
+ for(let t=0;t<60;t+=.137)g.advance(t)
+ g.advance(g.song.duration)
+ assert.deepEqual(heard,hits)
+ assert.equal(g.enemies.length,0)
+ assert.equal(g.trace.total,354)
+ assert.equal(g.part,4)
+})
+
+test('grove: killing a musician cancels its attack, seek restores the same unbroken orchestra',()=>{
+ const g=new SyncBattle('stage')
+ g.advance(1)
+ assert.equal(g.enemies[0].seat.instrument,'flute')
+ g.hurt(g.enemies[0],g.enemies[0].hp)
+ g.advance(1.5)
+ assert.equal(g.trace.total,0)
+ assert.equal(g.kills,1)
+ // Compare two warm-ups. A training collision ends the incoming loop for that
+ // frame, while a seek suppresses all collisions during reconstruction.
+ const full=new SyncBattle('stage')
+ full.warming=true
+ const actors=game=>game.enemies.map(e=>[e.seat.instrument,e.x,e.y,e.played,e.charging])
+ const field=game=>game.bullets.items.slice(0,game.bullets.n).map(b=>[b.x,b.y,b.c]).sort()
+ for(const at of [8.61,23.65,32,40.6,52.46,58.9]){
+   full.advance(at)
+   const seek=new SyncBattle('stage',at)
+   assert.deepEqual(actors(seek),actors(full))
+   assert.deepEqual(field(seek),field(full))
+ }
+})
+
+test('grove: central delayed route is replayable without X, damage or an early end',async()=>{
+ const {keys,observe,steer}=await import('../tests/finale.js')
+ function run(replay){
+   const g=new SyncBattle('stage'),queue=[],codes=[]
+   for(let i=0;i<600;i++){
+     queue.push(observe(g,queue.at(-1)))
+     const code=replay?replay[i]:queue.length>2?steer(g,queue.shift(),null):[0,0,1]
+     codes.push(code)
+     g.advance((i+1)/10,keys(code))
+     assert.equal(g.life,5)
+     assert.ok(!g.player.inv&&!g.training&&!g.guarded)
+   }
+   g.advance(g.song.duration)
+   g.complete()
+   const {power,bombs,life}=g.arrival.carry
+   assert.equal(bombs,3)
+   assert.equal(life,5)
+   assert.equal(g.level,2)
+   assert.equal(g.trace.total,354)
+   return {codes,power,score:g.score}
+ }
+ const actual=run()
+ assert.deepEqual(run(actual.codes),actual)
+})
+
+test('grove art: swapping one sheet selects independent native cells without changing the score',async()=>{
+ const {loadSheets,drawSheet}=await import('./instrument-art.js')
+ const before=JSON.stringify(charts.stage)
+ const create=()=>({naturalHeight:200,naturalWidth:800,async decode(){}})
+ const art=await loadSheets({drum:'test-only',flute:null},create)
+ assert.deepEqual(Object.keys(art),['drum'])
+ const cells=[]
+ const ctx={drawImage(im,...args){
+   assert.equal(im.src,'test-only')
+   cells.push(args.shift())
+   assert.deepEqual(args,[0,200,200,-50,-50,100,100])
+ }}
+ for(const t of [-.6,-.25,0,.19,.5])drawSheet(ctx,art.drum,t,t>=0,0)
+ drawSheet(ctx,{...art.drum,frames:5},0,true,2)
+ drawSheet(ctx,{...art.drum,frames:1},0,true,2)
+ assert.deepEqual(cells,[0,200,400,600,0,800,0])
+ assert.equal(JSON.stringify(charts.stage),before)
+})

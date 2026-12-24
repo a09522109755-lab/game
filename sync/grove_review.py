@@ -62,3 +62,42 @@ def capture(page, folder, errors):
     assert len(streams)==3 and abs(streams[1][0]-6.4)<.001 and streams[2][2]==0
     assert page.evaluate('carryQA.at(-1)')==carry and carry[1]=='—'
     assert not errors and report['max_error_ms']<200
+
+
+def poses(page, folder):
+    """Copy battle frames in-page. Do not stall a short strike to encode a screenshot."""
+    import base64
+    folder.mkdir(parents=True, exist_ok=True)
+    page.set_viewport_size(VIEW)
+    page.click('#stage')
+    page.wait_for_selector('#game:visible')
+    page.keyboard.down('Shift')
+    page.evaluate("""()=>{
+        const cues = {flute:2.91, bells:8.01, drum:11.735, lute:13.81}
+        const canvas = document.querySelector('#field canvas')
+        const targets = Object.entries(cues).flatMap(([name,t])=>
+            [-.18,.02,.45].map((dt,i)=>[name+i,t+dt]))
+        window.phasesQA=[]
+        function capture(){
+            const sec = parseFloat(document.querySelector('#timer').textContent.slice(3))
+            if(sec>=targets[0][1]){
+                const [id,planned] = targets.shift()
+                const frame=document.createElement('canvas')
+                frame.width=canvas.width
+                frame.height=canvas.height
+                frame.getContext('2d').drawImage(canvas,0,0)
+                phasesQA.push({id,planned,sec,frame})
+            }
+            if(targets.length)requestAnimationFrame(capture)
+        }
+        requestAnimationFrame(capture)
+    }""")
+    page.wait_for_function('phasesQA.length===12', timeout=34000)
+    page.keyboard.press('Escape')
+    samples = page.evaluate('phasesQA.map(({id,planned,sec})=>({id,planned,sec}))')
+    for i, sample in enumerate(samples):
+        url = page.evaluate('i=>phasesQA[i].frame.toDataURL()', i)
+        (folder/(sample['id']+'.png')).write_bytes(base64.b64decode(url.split(',')[1]))
+    (folder/'poses.json').write_text(json.dumps(samples, indent=2))
+    print(samples)
+    assert max(s['sec']-s['planned'] for s in samples)<.16

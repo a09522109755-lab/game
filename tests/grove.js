@@ -31,6 +31,9 @@ function road(mode,pos=starts[0],replay){
        queue.push(observe(g,queue.at(-1)))
        const code=replay?replay[g.time/6]:queue.length>2?steer(g,queue.shift(),null):[0,0,1]
        codes.push(code);input=keys(code)
+     }else if(mode==='sweep'||mode==='spread'){
+       const target=Math.floor(g.clock/4)%2?415:145
+       input=choose(g,mode==='sweep',target)
      }else input=mode==='legacy'?choose(g):{shift:true}
    }
    const life=g.life,before=g.trace.total
@@ -62,7 +65,7 @@ function road(mode,pos=starts[0],replay){
    at:m.at,added:m.added,rate:round(60*m.added/m.n),mean:round(m.sum/m.n),peak:m.peak,low:round(m.low/m.n),near:m.near
  })),trace,codes}
 }
-const runs=['stress','legacy','idle'].map(mode=>road(mode))
+const runs=['stress','legacy','idle','sweep','spread'].map(mode=>road(mode))
 const routes=starts.map(pos=>{
  const run=road('B',pos)
  assert.deepEqual(road('B',pos,run.codes),run)
