@@ -44,6 +44,8 @@ const encore={
 }
 const duet={
  ...encore,label:'3.3E+2 雙層演奏',
+ // Reprise only: seconds to hand over, launch offset in px, angle in radians.
+ finale:{...encore.finale,reprise:{slide:2.35,crossing:32,flankAngle:.024}},
  // Frames between tremolo strokes. The sixth section is the original pause.
  accompaniment:{interval:[16,14,12,14,10,0,10],breath:1.25,lead:.53,echoDelay:.355}
 }

@@ -1,3 +1,4 @@
+import {bearing} from './gates.js'
 import {Battle,distance} from '../src/battle.js'
 import {Trace} from './trace.js'
 import {syncMio} from './ultimate.js'
@@ -176,6 +177,9 @@ export class SyncBattle extends Battle{
  fire(source,angle,speed,color,curve=0,turn=0,reverse=0){
    const pool=this.bullets
    if(pool.n===pool.items.length)return
+   // Leave aimed fans, delayed turns, bass and the gold rows on their cues.
+   if(this.reprises&&this.act===2&&!turn&&color!==1&&color!==5)
+     angle=bearing(this,source,angle,speed,curve,reverse)
    this.emit(source,angle,speed,color,turn)
    const b=pool.items[pool.n-1]
    if(!this.warming)this.trace.shot()

@@ -109,10 +109,10 @@ function steer(g,delayed,gate){
  }
  return result
 }
-export function run(pos,mode,replay){
+export function run(pos,mode,replay,limit=stop){
  const g=game(pos),queue=[],codes=[],track=[]
  let code,gate,until=0,life=g.life
- while(g.clock<stop&&!g.defeated&&g.life===life){
+ while(g.clock<limit&&!g.defeated&&g.life===life){
    const f=g.time-start*60
    if(f%6===0){
      if(replay)code=replay[f/6]
@@ -133,7 +133,7 @@ export function run(pos,mode,replay){
    track.push([r(x),r(y),g.bullets.n,g.boss.hp])
  }
  const clear=g.clock>=stop&&g.life===life&&!g.defeated
- return {pos,mode,clear,until:r(g.clock),reason:g.life<life?'hit':g.defeated?'early KO':'covered',end:track.at(-1),codes,track}
+ return {pos,mode,clear,until:r(g.clock),reason:g.life<life?'hit':g.defeated?(g.clock>=stop?'victory':'early KO'):'covered',end:track.at(-1),codes,track}
 }
 // Repeat the exact input recording with a constant key delay. Counts are a
 // sensitivity measurement, not additional successes for A or B.
@@ -237,4 +237,12 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    console.log(mode,...pos,row.reason,row.until,row.end)
  }
  save('routes',rows)
+ if(process.argv.includes('--victory')){
+   const win=run(starts[0],'B',null,360)
+   console.log('extended centre',win.reason,win.until,win.end)
+   if(win.reason==='victory'){
+     assert.deepEqual(run(win.pos,'B',win.codes,360),win)
+     save('victory',{mode:'B 完整擊破',pos:win.pos,codes:win.codes,length:win.track.length,path:win.track.map(([x,y])=>[x,y])})
+   }
+ }
 }

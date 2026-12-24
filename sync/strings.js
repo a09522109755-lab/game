@@ -1,3 +1,4 @@
+import {flank} from './gates.js'
 // Lines of plectrum-shaped notes share the same bullet pool as the score.
 // Colours 6/7 are the two strings, 8 marks a delayed change of bearing.
 const tau=2*Math.PI,down=Math.PI/2
@@ -47,14 +48,15 @@ export function riff(g,p,k){
      spiral(g,p,5,k*.168,1.65,1,6)
    }else{
      // Flank the moving gold gates. Do not seal the announced opening.
-     const f=g.difficulty.finale,lane=280+f.sway*(g.lane%2?1:-1)
+     const f=g.difficulty.finale,lane=flank(g)
+     const bend=g.reprises?f.reprise.flankAngle:.041
      // Answer the heavy downstroke with a half-beat of empty space.
      if(g.clock-g.accentAt<.38)return
      for(const s of sides){
        for(let j=0;j<6;j++){
          const x=lane+s*(f.halfGap+18+j*29+13*Math.sin(.25*k+j*.42))
          if(x<5||x>555)continue
-         g.fire({x,y:56},down+s*(.041+.041*Math.sin(.23*k)),2.56,s<0?6:7)
+         g.fire({x,y:56},down+s*(bend+bend*Math.sin(.23*k)),2.56,s<0?6:7)
        }
      }
      if(k%3!==0)spiral(g,p,9,-k*.166,1.87,-1,7)

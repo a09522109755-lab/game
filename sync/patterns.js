@@ -1,3 +1,5 @@
+import {corridor} from './gates.js'
+export {corridor}
 import {accentAt} from './accents.js'
 import {riff,accent,echo} from './strings.js'
 import {balance as cfg} from './difficulty.js'
@@ -9,10 +11,6 @@ export function position(t){
 function lanterns(g,index,at){
  for(const side of [-1,1])
    g.enemies.push({x:280+side*180,y:-38,r:20,hp:22,kind:1,age:0,side,index,at,flash:0})
-}
-export function corridor(g,i){
- const f=g.difficulty.finale
- return 280+f.sway*(i%2?1:-1)
 }
 function curtain(g,index){
  const row=index%16

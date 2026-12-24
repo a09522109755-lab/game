@@ -70,22 +70,27 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
     elif args.waves:
         # Visual inspection only. No claim about dodging is based on this run.
-        from review import PROBE, VIEW
+        from review import PROBE, VIEW, measure
         import json
         args.waves.mkdir(parents=True, exist_ok=True)
         page.set_viewport_size(VIEW)
         page.evaluate(PROBE)
         jump(179, loadout=(5,3,0), training=True, debug=True)
         page.keyboard.down('Shift')
-        samples = []
-        for t in (181.85,183.35,194.7,199.4,204.6,206.1,209.35,212,214.95,217.4,
+        samples, stats = [], []
+        for t in (181.85,183.35,189.45,194.7,199.4,204.6,206.1,209.35,212,214.1,214.95,217.4,
                   220.7,226.6,228.7,231.95,237.9,241,249.95,250.35):
             page.wait_for_function('t=>src.context.getOutputTimestamp().contextTime-starts[0][1]+179>=t',
                                    arg=t,timeout=12000)
             assert len(page.evaluate('starts'))==1
             samples.append([t,page.locator('#timer').text_content(),page.locator('#events').text_content()])
+            frames = page.evaluate('framesQA')
+            if frames and frames[-1]-frames[0]>1000:
+                stats.append(dict(end=t,**measure(frames)))
             page.screenshot(path=args.waves/f'{t:.2f}.png')
-        assert page.evaluate('src.loop && framesQA.length>1000')
+            page.evaluate('framesQA.length=0')
+        assert page.evaluate('src.loop') and sum(s['frames'] for s in stats)>1000
+        (args.waves/'fps.json').write_text(json.dumps(stats))
         (args.waves/'waves.json').write_text(json.dumps(samples,ensure_ascii=False))
     elif args.screenshots:
         # Real browser captures of the offline build. Compare the visible playfield

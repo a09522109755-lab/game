@@ -1,6 +1,6 @@
 import {drawPose} from './boss-art.js'
 import {spell,acts,finaleStart,boundaries} from './finale-score.js'
-import {corridor} from './patterns.js'
+import {corridor} from './gates.js'
 const clamp=v=>Math.min(1,Math.max(0,v))
 const ease=v=>1-(1-clamp(v))**3
 const tau=Math.PI*2
@@ -43,6 +43,7 @@ export function actView(c,g,text){
    c.restore()
  }
  const age=g.clock-g.laneAt
+ if(g.difficulty.finale.reprise&&age>=.64)guide(c,g,age)
  if(age<0||age>1.62)return
  const x=corridor(g,g.lane),gap=g.difficulty.finale.halfGap
  c.save();c.translate(x,49)
@@ -53,6 +54,45 @@ export function actView(c,g,text){
  c.lineWidth=2;c.strokeStyle='#ffdc90';c.shadowColor='#130916';c.shadowBlur=4
  for(const s of [-1,1]){
    c.beginPath();c.moveTo(s*gap,0);c.lineTo(s*gap,38);c.lineTo(s*(gap-9),30);c.stroke()
+ }
+ c.restore()
+}
+// Connect the gold edge notes, rather than painting the interior as safe.
+// Dashes show the direction of notes about to cross at the player's height.
+// Only project straight flight after all curvature and acceleration have ended.
+function guide(c,g,age){
+ const f=g.difficulty.finale,center=corridor(g,g.lane)
+ const head=49+(age-.64)*60*f.speed
+ const tail=head-(f.rows-1)*f.interval*60*f.speed
+ if(tail>800)return
+ c.save()
+ c.strokeStyle='#ffdc90ad';c.lineWidth=1.6
+ for(const side of [-1,1]){
+   c.beginPath()
+   for(let i=0;i<f.rows;i++){
+     const y=head-i*f.interval*60*f.speed
+     if(y<49)break
+     c.lineTo(center+side*f.halfGap+12*Math.sin(.8*i),y)
+   }
+   c.stroke()
+ }
+ const y=g.player.y
+ if(head+60*f.speed>=y&&tail<=y+40){
+   c.setLineDash([5,4])
+   c.strokeStyle='#fff3bf';c.lineWidth=1.6
+   c.beginPath()
+   for(let i=0;i<g.bullets.n;i++){
+     const b=g.bullets.items[i]
+     if(b.age<122||b.vy<=0||b.y>y)continue
+     const ticks=(y-b.y)/b.vy
+     if(ticks>48||Math.abs(b.x+ticks*b.vx-center)>f.halfGap-8)continue
+     if(head+ticks*f.speed<y-24||tail+ticks*f.speed>y+24)continue
+     const length=Math.min(21,ticks)
+     if(length<6)continue
+     c.moveTo(b.x+4*b.vx,b.y+4*b.vy)
+     c.lineTo(b.x+length*b.vx,b.y+length*b.vy)
+   }
+   c.stroke()
  }
  c.restore()
 }

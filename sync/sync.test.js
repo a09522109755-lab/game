@@ -658,3 +658,33 @@ test('strong strokes use painted poses and voice cues once, with silent warm-up 
  g.advance(186)
  assert.equal(calls.length,1)
 })
+
+test('duet preserves the first four heavy attacks and opens the reprise crossing',async()=>{
+ const {audit}=await import('../tests/finale.js')
+ const sample=audit([280,674])
+ assert.deepEqual(sample.data.slice(0,4).map(v=>v.shots),[913,1074,1211,1170])
+ for(const gate of sample.lanes.slice(4)){
+   assert.equal(gate.blocked,0)
+   assert.ok(gate.min>=45)
+ }
+ const g=new SyncBattle('boss',179,{training:true})
+ g.hero.fire=()=>{}
+ const dispatch=g.dispatch,marked=[]
+ g.dispatch=e=>{
+   const before=g.trace.total
+   dispatch(e)
+   if(e.type==='kick'&&[182.15,193.525,204.89,216.245].includes(e.at))
+     marked.push(g.trace.total-before)
+ }
+ g.advance(endAt+cycle-.1)
+ // Measured on 038402b. Boss position uses absolute seconds, so the crown
+ // skips one more spoke at 227.605 than it does at 204.890.
+ assert.deepEqual(marked,[98,96,146,166,145,166])
+})
+
+test('a delayed visual pilot can replay through the entire reprise with no guard',async()=>{
+ const {run}=await import('../tests/finale.js')
+ const sample=run([280,674],'B')
+ assert.ok(sample.clear)
+ assert.deepEqual(run(sample.pos,sample.mode,sample.codes),sample)
+})
