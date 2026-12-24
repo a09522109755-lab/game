@@ -12,6 +12,7 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
+mode.add_argument('--waves', type=Path, help='observe the unbroken finale and one full reprise, training only')
 mode.add_argument('--review', metavar='RUN', help='record both games under test-results/RUN')
 parser.add_argument('--compare', metavar='RUN', help='compare with a completed review')
 parser.add_argument('--at', nargs='+', type=float, help='up to 7 Boss seek times in seconds')
@@ -67,6 +68,25 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
     if args.review:
         review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
+    elif args.waves:
+        # Visual inspection only. No claim about dodging is based on this run.
+        from review import PROBE, VIEW
+        import json
+        args.waves.mkdir(parents=True, exist_ok=True)
+        page.set_viewport_size(VIEW)
+        page.evaluate(PROBE)
+        jump(179, loadout=(5,3,0), training=True, debug=True)
+        page.keyboard.down('Shift')
+        samples = []
+        for t in (181.85,183.35,194.7,199.4,204.6,206.1,209.35,212,214.95,217.4,
+                  220.7,226.6,228.7,231.95,237.9,241,249.95,250.35):
+            page.wait_for_function('t=>src.context.getOutputTimestamp().contextTime-starts[0][1]+179>=t',
+                                   arg=t,timeout=12000)
+            assert len(page.evaluate('starts'))==1
+            samples.append([t,page.locator('#timer').text_content(),page.locator('#events').text_content()])
+            page.screenshot(path=args.waves/f'{t:.2f}.png')
+        assert page.evaluate('src.loop && framesQA.length>1000')
+        (args.waves/'waves.json').write_text(json.dumps(samples,ensure_ascii=False))
     elif args.screenshots:
         # Real browser captures of the offline build. Compare the visible playfield
         # to the checked-in sprite, including after a natural arrival transition.
