@@ -13,6 +13,7 @@ mode.add_argument('--full', action='store_true', help='play the entire boss trac
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
 mode.add_argument('--grove', type=Path, help='capture a damage-enabled continuous road and its handoff')
+mode.add_argument('--grove-fps', type=Path, help='same continuous inputs and F2 windows without PNG capture')
 mode.add_argument('--grove-poses', type=Path, help='capture unscaled native canvases at four attack cues')
 mode.add_argument('--waves', type=Path, help='observe the unbroken finale and one full reprise, training only')
 mode.add_argument('--review', metavar='RUN', help='record both games under test-results/RUN')
@@ -73,9 +74,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
     elif args.grove_poses:
         from grove_review import poses
         poses(page, args.grove_poses)
-    elif args.grove:
+    elif args.grove or args.grove_fps:
         from grove_review import capture
-        capture(page, args.grove, errors)
+        capture(page, args.grove or args.grove_fps, errors, screenshots=bool(args.grove))
     elif args.waves:
         # Visual inspection only. No claim about dodging is based on this run.
         from review import PROBE, VIEW, measure

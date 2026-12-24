@@ -3,7 +3,7 @@ import json
 from review import VIEW, PROBE, measure
 
 
-def capture(page, folder, errors):
+def capture(page, folder, errors, screenshots=True):
     folder.mkdir(parents=True, exist_ok=True)
     page.set_viewport_size(VIEW)
     page.evaluate(PROBE)
@@ -25,7 +25,8 @@ def capture(page, folder, errors):
 
     def snap(name):
         samples.append([name, page.locator('#timer').text_content(), page.evaluate('resourcesQA()')])
-        page.screenshot(path=folder/(name+'.png'))
+        if screenshots:
+            page.screenshot(path=folder/(name+'.png'))
 
     # Same stationary, three-cast input in both builds. Exclude screen capture gaps.
     for t, action in [(1.58,'flute'), (4.82,'answer'), (8.65,'bells'), (11.50,'lift'),
@@ -38,6 +39,10 @@ def capture(page, folder, errors):
         wait(t)
         if action in ('x', 'F2'):
             page.keyboard.press(action)
+            continue
+        if not screenshots:
+            if action=='mist':
+                frames = page.evaluate('framesQA')
             continue
         group = page.evaluate('framesQA')
         if len(group)>1:
