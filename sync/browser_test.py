@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--journey', type=Path, help='capture the entire stage and boss in real time, training only')
 mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
@@ -205,26 +206,36 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.keyboard.press('Escape')
         frozen=page.locator('#timer').text_content()
         assert '落幕' in frozen
+        assert not page.locator('#marks i, #beats .on').count()
+        assert '尾聲' in page.locator('#bar').text_content()
         page.wait_for_timeout(400)
         assert page.locator('#timer').text_content()==frozen
         page.keyboard.press('Escape')
         page.wait_for_selector('#panel[open]')
         assert '終曲落幕' in page.locator('#heading').text_content()
+        assert '終式作戰' in page.locator('#report').text_content()
         assert page.evaluate("starts.length===4 && starts[3][0]===4.5 && starts[3][2]>0")
         print(page.locator('#report').text_content())
-    elif args.full:
+    elif args.full or args.journey:
         page.evaluate('''() => {
           window.stats=[];
           const draw=CanvasRenderingContext2D.prototype.fillText
           CanvasRenderingContext2D.prototype.fillText=function(s,x,y,...rest){
-            if(y===25&&x===14&&stats.at(-1)?.[0]!==s)
+            if(y===25&&x===14&&src.buffer.duration>180&&stats.at(-1)?.[0]!==s)
               stats.push([s,src.context.getOutputTimestamp().contextTime-starts.at(-1)[1]])
             return draw.apply(this,[s,x,y,...rest])
           }
         }''')
-        jump(0)
-        page.keyboard.down('Shift')
+        if args.journey:
+            from grove_review import journey
+            journey(page, jump, args.journey)
+        else:
+            jump(0)
+            page.keyboard.down('Shift')
         page.wait_for_selector('#panel[open]',timeout=270000)
+        if args.journey:
+            page.screenshot(path=args.journey/'result.png')
+            assert len(page.evaluate('starts'))==4
         data=page.evaluate('stats')
         print('Phase stamps',data)
         print('Result',page.locator('#report').text_content(),page.evaluate('starts'))
@@ -259,8 +270,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_function("document.querySelector('#focus').textContent.includes('自動散射')")
         page.keyboard.up('Shift')
         page.wait_for_timeout(350)
+        score_top=page.locator('#score').bounding_box()['y']
+        assert page.locator('#marks i').count()==6
+        assert page.locator('#section').text_content()=='1/7 段'
         page.keyboard.press('x')
         page.wait_for_timeout(120)
+        assert page.locator('#score').bounding_box()['y']==score_top
         page.keyboard.press('x')
         skill=page.locator('#skillTime')
         uses=page.locator('#bombs')
@@ -321,6 +336,17 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert not skill.text_content()
         page.wait_for_selector('#panel[open]')
         assert '生存比較完成' in page.locator('#heading').text_content()
+        result=page.locator('#report').text_content()
+        assert '剩餘生命' in result
+        # Closing the editor must not fire the end-of-battle sound again.
+        page.evaluate('''() => {
+            const start=OscillatorNode.prototype.start
+            window.tones=0
+            OscillatorNode.prototype.start=function(...args){tones++;return start.apply(this,args)}
+        }''')
+        page.locator('#actions button').nth(1).click()
+        page.keyboard.press('Escape')
+        assert page.locator('#report').text_content()==result and page.evaluate('tones')==0
         page.locator('#actions button').last.click()
         def check_boss():
             page.wait_for_selector('#skip',state='hidden',timeout=9000)
@@ -332,6 +358,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         jump(59.2,'stage',loadout=(4,2,205))
         page.wait_for_selector('#skip:visible')
         assert abs(page.evaluate('starts.at(-1)[0]')-6.4)<.001
+        assert not page.locator('#marks i, #beats .on').count()
         page.keyboard.press('x')
         page.wait_for_timeout(400)
         page.keyboard.press('Escape')
@@ -339,6 +366,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_timeout(400)
         assert timer.text_content()==frozen
         page.keyboard.press('Escape')
+        check_boss()
+        page.keyboard.press('Escape')
+        retry=page.locator('#actions button').nth(1)
+        assert '進場資源' in retry.text_content()
+        retry.click()
+        page.wait_for_function("!document.querySelector('#panel').open")
         check_boss()
         jump(58.6,'stage',loadout=(4,3,205))
         page.keyboard.press('x')
@@ -363,6 +396,13 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         page.wait_for_function("document.querySelector('#artState').textContent.includes('已載入')")
         page.keyboard.press('Escape')
         page.wait_for_timeout(300)
+        for track,at,caption in [('stage',23,'道中擊破'), ('boss',203.35,'本段剩餘')]:
+            jump(at,track,loadout=(1,0,20),training=False)
+            page.wait_for_selector('#panel[open]',timeout=12000)
+            assert '挑戰失敗' in page.locator('#heading').text_content()
+            assert caption in page.locator('#report').text_content()
+            assert '重試本段' in page.locator('#actions button').first.text_content()
+            page.locator('#actions button').last.click()
         assert page.evaluate("localStorage.getItem('tsukikage.v1')")is None
     assert not errors, errors[:3]
     browser.close()

@@ -14,7 +14,7 @@ import stage from './audio/stage.mp3'
 import boss from './audio/boss.mp3'
 
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
-let audio,transport,run,state='home',generation=0,attempt,prior,roadScore=0
+let audio,transport,run,state='home',generation=0,attempt,prior
 let debug=false,arrivalBuffer,concert
 $('shortHP').textContent=practiceLimits.shortHP+' HP'
 for(const [key,item] of Object.entries(presets))$('preset').add(new Option(item.label,key))
@@ -124,7 +124,7 @@ const pad=n=>String(n).padStart(2,'0')
 const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
 const time=t=>stamp(t)+'.'+pad(Math.floor(t*100+1e-6)%100)
 function modal(mode,heading,report,buttons){
- state=mode
+ state=mode;panel.dataset.mode=mode
  // Keyup is still delivered over a modal. Preserve held movement only on
  // a return to the same run; a lost window cannot guarantee a keyup.
  if(mode!=='paused'&&mode!=='edit')keys.clear()
@@ -155,7 +155,7 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    const [buffer]=await Promise.all([audioFor(track),ready])
    if(token!==generation)return
    at=Math.min(Math.max(0,at),buffer.duration-.12)
-   attempt={track,at,training,carry,opts};roadScore=carry?.score??0
+   attempt={track,at,training,carry,opts}
    run=new SyncBattle(track,at,{...opts,carry,event:effect,offset:settings.offset/1000,training})
    $('skip').hidden=true;$('developer').disabled=false;$('toggle').disabled=false
    apply();inspect(opts.debug??false)
@@ -182,6 +182,9 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    if(token===generation)modal('error','無法載入樂曲','請使用支援 Web Audio 和 MP3 的瀏覽器，並允許播放音訊。',[['返回',home]])
  }
 }
+function retryLabel(){
+ return attempt.carry?'沿用進場資源重戰':attempt.at?'重試本段':run.boss?'重新挑戰 Boss':'重試道中'
+}
 function retry(){start(attempt.track,attempt.at,attempt.training,attempt.carry,attempt.opts)}
 function resume(){
  if(!run||run.over&&!run.arrival)return
@@ -192,7 +195,7 @@ function pause(){
  transport.pause()
  const arriving=!!run.arrival
  modal('paused','暫停',(arriving?'登場演出':run.song.title)+'　'+time(transport.position),
-   [['繼續遊戲',resume],['重新挑戰',retry],arriving?['略過登場',()=>{panel.close();state='arrival';skip()}]:['時間軸',editor],['返回標題',home]])
+   [['繼續遊戲',resume],[retryLabel(),retry],arriving?['略過登場',()=>{panel.close();state='arrival';skip()}]:['時間軸',editor],['返回標題',home]])
 }
 function skip(){
  if(state!=='arrival'||run.arrival.leaving)return
@@ -220,15 +223,26 @@ function finish(){
    return
  }
  effect(run.won?'victory':'hit')
+ showResult()
+}
+function showResult(){
+ const {carry,at}=attempt
  const title=run.won?(run.survival?'生存比較完成':'終曲落幕'):'挑戰失敗'
- const prefix=run.training?'無傷練習　':attempt.at?'跳段測試　':''
- const result=prefix+time(transport.position)+
-   (run.outro?'　／　終式作戰 '+(run.outro.at-Math.max(finaleStart,run.startedAt)).toFixed(2)+' 秒':'')+
-   '\n本局分數　'+run.score+'　　擦彈　'+run.graze+
-   (run.boss?'\n擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*cfg.breakScore:'\n擊破燈籠　'+run.kills)+
-   (run.reprises?'\n終章重奏　'+run.reprises+' 次':'')+
-   (roadScore?'\n含道中分數　'+roadScore:'')
- modal('result',title,result,[['重新挑戰',retry],['時間軸',editor],['從頭挑戰 Boss',()=>start('boss')],['返回標題',home]])
+ const mode=run.training?'無傷練習':at?'分段挑戰':carry?'連續挑戰':run.boss?'Boss 練習':'竹林道中'
+ const phase=run.song.parts[run.part][1]
+ const lines=[mode+'　／　'+(run.won?'演奏完成':phase)+'　'+time(transport.position),
+   '本局分數　'+run.score+'　　擦彈　'+run.graze]
+ if(carry||!run.boss)lines.push('道中擊破　'+run.kills+' 體'+(carry?'　　道中分數　'+carry.score:''))
+ if(run.boss){
+   lines.push('擊破血條　'+run.breaks+' / 7　　擊破獎勵　'+run.breaks*cfg.breakScore)
+   if(run.outro)lines.push('終式作戰　'+(run.outro.at-Math.max(finaleStart,run.startedAt)).toFixed(2)+' 秒'+
+     (run.reprises?'　　重奏　'+run.reprises+' 次':''))
+   else if(!run.won)lines.push(run.broken?'本段已破防':'本段剩餘　'+run.boss.hp+' / '+run.boss.max+' HP')
+   if(!run.outro&&run.reprises)lines.push('終章重奏　'+run.reprises+' 次')
+ }
+ lines.push('剩餘生命　'+run.life+'　　必殺技　'+run.bombs+'　　火力　Lv.'+run.level)
+ const again=carry||run.boss&&!at?['從道中重新挑戰',()=>start('stage')]:['從頭挑戰 Boss',()=>start('boss')]
+ modal('result',title,lines.join('\n'),[[retryLabel(),retry],['時間軸',editor],again,['返回標題',home]])
 }
 function points(song){
  return song===songs.boss?[...song.parts.slice(0,6),...acts.map((a,i)=>[boundaries[i],a])]:song.parts
@@ -273,7 +287,7 @@ function editor(){
  chooseTrack(run?(run.boss?localTime(transport.position):transport.position):0)
 }
 function cancelEdit(){
- if(prior==='result')finish()
+ if(prior==='result')showResult()
  else if(run){
    run.offset=settings.offset/1000
    inspect($('debug').checked)

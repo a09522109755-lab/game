@@ -106,3 +106,27 @@ def poses(page, folder):
     (folder/'poses.json').write_text(json.dumps(samples, indent=2))
     print(samples)
     assert max(s['sec']-s['planned'] for s in samples)<.16
+
+
+def journey(page, jump, folder):
+    """One natural handoff and seven phrases. Invulnerable, no skips or casts."""
+    folder.mkdir(parents=True, exist_ok=True)
+    page.set_viewport_size(VIEW)
+    page.screenshot(path=folder/'menu.png')
+    jump(0, 'stage')
+    page.keyboard.down('Shift')
+    shots = [
+        [(12,'drum'), (34.7,'duo'), (51,'peak')],
+        [(4,'arrival')],
+        [(2,'intro'), (26,'drop'), (79,'curve'), (123,'suite'), (177,'rest'),
+         (184,'opening'), (196,'climax'), (209,'final')],
+        [(2,'outro')]
+    ]
+    for i, stream in enumerate(shots):
+        for t, name in stream:
+            page.wait_for_function("""([t,i]) => starts.length>i &&
+                src.context.getOutputTimestamp().contextTime-starts[i][1]>=t""",
+                arg=[t,i], timeout=68000)
+            print(name, page.locator('#timer').text_content(),
+                  page.locator('#signal').text_content(), flush=True)
+            page.screenshot(path=folder/(name+'.png'))
