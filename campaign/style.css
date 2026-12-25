@@ -1,0 +1,28 @@
+:root{--grove:url(GROVE)}
+body.bamboo{background-image:var(--grove)}
+body:not(.bamboo) #musicHud{display:none}
+body.bamboo aside{background:linear-gradient(150deg,#142b37f5,#080e1af7);padding-top:2em}
+.bamboo aside h2{margin-bottom:.42em}
+.bamboo #stats div{margin-top:.52em}
+.bamboo .guide{display:none}
+.bamboo #power{margin-top:.8em}
+#musicHud{font-size:.93em;margin:1.35em 0 .7em}
+#phrase{color:var(--gold);font-variant-numeric:tabular-nums}
+#signal{margin-top:.8em;line-height:2.3;border-left:2px solid;padding-left:.75em;font-weight:bold}
+#effect{line-height:2.25;color:#adf4e5}
+#skip{margin-bottom:.5em;color:var(--gold)}
+.count{height:3px;margin-top:.55em;background:#b6cbc532}
+.count i{display:block;height:100%;background:#ffe09e;transform-origin:left;transform:scaleX(0)}
+body[data-scene=crossing] #overlay{background:linear-gradient(#08102a88,#091525c9),var(--grove) center 35%/cover;animation:enterMist 1.1s ease-out}
+body[data-scene=crossing] section{background:linear-gradient(145deg,#102538f5,#080f20ed)}
+body[data-scene=crossing] #content p{color:#b7e8dc}
+body[data-scene=crossing] h2{letter-spacing:.28em}
+@keyframes enterMist{from{opacity:0}to{opacity:1}}
+@media(max-aspect-ratio:5/4){
+ section{font-size:min(1.95vw,2.06vh);transform:none;padding:1.5em 3em}
+ #content p{font-size:.94em}
+ #choices button{font-size:1.05em;width:16em;height:2.4em}
+ #choices .flower{left:1.4em}
+ #choices .tip{right:1.4em}
+}
+@media(prefers-reduced-motion:reduce){body[data-scene=crossing] #overlay{animation:none}}

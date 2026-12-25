@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import {SyncBattle} from './battle.js'
-import {arrange} from './finale-audio.js'
-import {arrangement,finaleStart,acts,localTime,boundaries} from './finale-score.js'
+import {playback} from './playback.js'
+import {finaleStart,acts,localTime,boundaries} from './finale-score.js'
 import {Transport} from './clock.js'
 import {monitor} from './monitor.js'
 import {makeArrival} from './arrival-sound.js'
@@ -10,12 +10,10 @@ import {usePortrait} from './boss-art.js'
 import {balance as cfg,presets,defaultPreset,practiceLimits} from './difficulty.js'
 import {songs,layers} from './timeline.js'
 import {draw,ready} from './view.js'
-import stage from './audio/stage.mp3'
-import boss from './audio/boss.mp3'
 
 const $=id=>document.getElementById(id),panel=$('panel'),keys=new Set()
 let audio,transport,run,state='home',generation=0,attempt,prior
-let debug=false,arrivalBuffer,concert
+let debug=false,arrivalBuffer,library
 $('shortHP').textContent=practiceLimits.shortHP+' HP'
 for(const [key,item] of Object.entries(presets))$('preset').add(new Option(item.label,key))
 $('portrait').onchange=async e=>{
@@ -48,7 +46,7 @@ function inspect(enabled){
 $('toggle').onclick=()=>inspect(!debug)
 for(const [key,caption] of Object.entries(layers))$('layer').add(new Option(caption,key))
 $('layer').onchange=()=>{if($('layer').value!=='all')$('debug').checked=true}
-const cache=new Map(),files={stage,boss,phrase:arrangement.music,tail:arrangement.tail},settings={music:52,fx:28,offset:0}
+const settings={music:52,fx:28,offset:0}
 try{
  const saved=JSON.parse(localStorage.getItem('tsukikage.sync31'))
  for(const k of Object.keys(settings))if(Number.isFinite(saved?.[k]))settings[k]=saved[k]
@@ -73,53 +71,10 @@ for(let i=0;i<36;i++){
  $('lights').append(el)
 }
 function unlock(){
- if(!audio){audio=new AudioContext();transport=new Transport(audio);apply()}
+ if(!audio){audio=new AudioContext();library=playback(audio,()=>settings.fx);transport=new Transport(audio);apply()}
  return audio.resume()
 }
-async function decode(id){
- if(!cache.has(id)){
-   const bytes=atob(files[id].split(',')[1])
-   const data=new Uint8Array(bytes.length)
-   for(let i=0;i<bytes.length;i++)data[i]=bytes.charCodeAt(i)
-   cache.set(id,audio.decodeAudioData(data.buffer).catch(e=>{cache.delete(id);throw e}))
- }
- return cache.get(id)
-}
-async function audioFor(id){
- if(id==='stage')return decode(id)
- if(!concert){
-   const [original,phrase,tail]=await Promise.all(['boss','phrase','tail'].map(k=>files[k]?decode(k):undefined))
-   concert??=arrange(audio,original,phrase,tail)
-   cache.delete('boss')
- }
- return concert.music
-}
-const fxMap={bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
- upgrade:[660,.32,1320],pop:[270,.14,65],victory:[440,.7,880],shot:[970,.048,420]}
-let lastShot=-1
-function effect(id){
- if(id==='bomb'&&run?.hero.ultimate.sound){
-   run.hero.ultimate.sound.forEach((spec,i)=>tone(spec,i*.062))
-   return
- }
- const spec=fxMap[id]
- if(!spec||!settings.fx)return
- tone(spec,0,id)
-}
-function tone(spec,delay,id){
- if(!settings.fx)return
- const [hz,d,end]=spec,t=audio.currentTime+delay
- if(id==='shot'){
-   if(t-lastShot<.14)return
-   lastShot=t
- }
- const osc=audio.createOscillator(),vol=audio.createGain()
- osc.type='triangle';osc.connect(vol);vol.connect(audio.destination)
- osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(end,t+d)
- vol.gain.setValueAtTime(0,t);vol.gain.linearRampToValueAtTime(settings.fx*(id==='shot'?.0004:.005),t+.007)
- vol.gain.exponentialRampToValueAtTime(.00001,t+d)
- osc.start(t);osc.stop(t+d+.01)
-}
+function effect(id){library.effect(id,run?.hero)}
 const pad=n=>String(n).padStart(2,'0')
 const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
 const time=t=>stamp(t)+'.'+pad(Math.floor(t*100+1e-6)%100)
@@ -152,7 +107,7 @@ async function start(track,at=0,training=false,carry=null,opts={}){
  else modal('loading','載入樂曲','正在準備 '+songs[track].title,[['返回',home]])
  try{
    await unlock()
-   const [buffer]=await Promise.all([audioFor(track),ready])
+   const [buffer]=await Promise.all([library.audioFor(track),ready])
    if(token!==generation)return
    at=Math.min(Math.max(0,at),buffer.duration-.12)
    attempt={track,at,training,carry,opts}
@@ -170,11 +125,11 @@ async function start(track,at=0,training=false,carry=null,opts={}){
    if(run.shortFinale)$('mode').textContent+='　 試打 '+practiceLimits.shortHP+' HP'
    $('field').querySelector('canvas')?.blur()
    if(!carry)keys.clear()
-   state='playing';transport.play(buffer,at,track==='boss'&&!run.survival?concert.loopAt:null)
+   state='playing';transport.play(buffer,at,track==='boss'&&!run.survival?library.concert.loopAt:null)
    hud(at)
    if(track==='stage'){
      arrivalBuffer??=makeArrival(audio)
-     audioFor('boss').catch(()=>{})
+     library.audioFor('boss').catch(()=>{})
    }
    if(document.hidden)pause()
  }catch(err){
@@ -411,7 +366,7 @@ class Rhythm extends Phaser.Scene{
    const t=transport.position
    run.advance(t,input())
    if(run.outro&&!transport.release){
-     transport.closePhrase({buffer:concert.coda,at:run.outro.tail})
+     transport.closePhrase({buffer:library.concert.coda,at:run.outro.tail})
    }
    if(t>=transport.end-.0001&&!run.over)run.complete()
    hud(t)

@@ -52,3 +52,6 @@ export function sfx(id){
  let [f,len,amp,end]=sounds[id]
  tone(fx,t,f,len,amp,'triangle',end)
 }
+
+// Integrated playback reuses the context unlocked by the title gesture.
+export function audioContext(){return ac}

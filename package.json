@@ -8,7 +8,9 @@
     "start": "python -m http.server 3000 -d dist",
     "build:sync": "node sync/build.js",
     "test:sync": "node sync/sync.test.js",
-    "build:all": "npm run build && npm run build:sync"
+    "build:campaign": "node build.js --campaign",
+    "build:all": "npm run build && npm run build:sync && npm run build:campaign",
+    "test:campaign": "node tests/campaign.test.js"
   },
   "keywords": [],
   "author": "",

@@ -33,9 +33,10 @@ credentials.json
 secrets.json
 secrets/
 
-# Keep the two self-contained playable pages, omit other local exports
+# Keep the self-contained playable pages, omit other local exports
 /dist/*
 !/dist/index.html
+!/dist/campaign.html
 !/dist/sync.html
 /Tsukikage-Senka.html
 /attachments/

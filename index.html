@@ -20,19 +20,20 @@
 <div id="play" hidden>
  <div id="field"></div>
  <aside>
- <div class="small">STAGE　01</div><h2>黃昏神社</h2>
+ <div class="small" id="stage">STAGE　01</div><h2 id="stageName">黃昏神社</h2>
  <div id="stats">
    <div>最高分數</div><strong></strong>
    <div>目前分數</div><strong></strong>
    <div>生命</div><strong class="icons"></strong>
-   <div>炸彈</div><strong class="icons blue"></strong>
+   <div id="ability">炸彈</div><strong class="icons blue"></strong>
    <div>擦彈</div><strong></strong>
  </div>
  <div id="power">
    <div>POWER <b id="level"></b><span id="value"></span></div>
    <div class="meter"><i id="progress"></i></div>
  </div>
- <div class="guide">方向鍵 ／ WASD　移動<br><span id="fire"></span>　 X　炸彈<br>Shift　低速　Esc　暫停</div>
+ <div class="guide">方向鍵 ／ WASD　移動<br><span id="fire"></span>　 X　<span id="skill">炸彈</span><br>Shift　低速　Esc　暫停</div>
+ <!--CAMPAIGN-->
  <button id="pause">Ⅱ　暫停</button>
  </aside>
 </div>

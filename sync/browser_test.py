@@ -9,6 +9,8 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--campaign', type=Path, help='real-time two-stage damage-enabled input replay')
+mode.add_argument('--campaign-retry', type=Path, help='exercise the handoff, defeat and retries')
 mode.add_argument('--journey', type=Path, help='capture the entire stage and boss in real time, training only')
 mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
@@ -31,7 +33,21 @@ root = Path(__file__).resolve().parents[1]
 if args.review:
     from review import Review
     review = Review(root, args)
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root / 'dist'))
+class LocalGame(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path=='/test-replay.html' and (args.campaign or args.campaign_retry):
+            from review import replay_html
+            data=replay_html(root,campaign=True)
+            self.send_response(200)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
+
+
+handler = functools.partial(LocalGame, directory=str(root / 'dist'))
 with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
@@ -49,7 +65,16 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
       AudioBufferSourceNode.prototype.start=function(...a){
         starts.push([this.buffer.duration,...a]);window.src=this;return play.apply(this,a)
       }''')
-    page.goto(f'http://127.0.0.1:{server.server_port}/sync.html')
+    base=f'http://127.0.0.1:{server.server_port}'
+    if args.campaign or args.campaign_retry:
+        from campaign_review import verify
+        verify(root,page,base,args.campaign or args.campaign_retry,bool(args.campaign_retry))
+        assert not errors, errors[:3]
+        print('Campaign browser OK')
+        browser.close()
+        server.shutdown()
+        raise SystemExit(0)
+    page.goto(base+'/sync.html')
     # Force all decoding and subsequent playback to use the embedded assets.
     page.context.set_offline(True)
     def jump(t,track='boss',survival=False,layer='all',preset='duet',loadout=None,short=False,training=True,debug=None):

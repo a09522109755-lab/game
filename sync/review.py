@@ -54,16 +54,17 @@ def measure(frames):
                 over_50ms=sum(t > 50 for t in gaps))
 
 
-def replay_html(root):
+def replay_html(root, campaign=False):
     # Optional later spells: compile the existing input replay in memory only.
+    entry = "import './tests/campaign-replay.js';import './campaign/main.js'" if campaign else "import './tests/replay.js';import './src/main.js'"
     js = subprocess.check_output(['node', '--input-type=module', '-e', """
         import {build} from 'esbuild'
-        const result=await build({stdin:{contents:"import './tests/replay.js';import './src/main.js'",
+        const result=await build({stdin:{contents:process.argv[1],
           resolveDir:process.cwd()},bundle:true,minify:true,write:false,
-          loader:{'.ogg':'dataurl','.webp':'dataurl','.png':'dataurl'}})
+          loader:{'.mp3':'dataurl','.ogg':'dataurl','.webp':'dataurl','.png':'dataurl'}})
         process.stdout.write(result.outputFiles[0].text)
-    """], cwd=root)
-    html = (root/'dist/index.html').read_bytes()
+    """,entry], cwd=root)
+    html = (root/'dist'/('campaign.html' if campaign else 'index.html')).read_bytes()
     start, end = html.index(b'<script>')+8, html.index(b'</script>')
     return html[:start]+js.replace(b'</script', b'<\\/script')+html[end:]
 
