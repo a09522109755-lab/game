@@ -9,7 +9,7 @@ export const instruments={
 const clamp=x=>Math.min(1,Math.max(0,x))
 // Come in from the flanks, then pass across the player's line of fire.
 function wingOffset(seat,approach){
- return seat.wing?175*approach:100*approach**2
+ return seat.wing?175*approach*Math.min(1,approach/.16):100*approach**2
 }
 export function moveInstrument(g,e){
  const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike

@@ -84,6 +84,6 @@ export class Grove{
    }else monitor(g,false)
    const left=cast?g.hero.ultimate.limit-cast.absorbed:0
    put('effect',cast?(left?'餘 '+left+' 枚':'攔截耗盡')+'　'+(cast.remaining/60).toFixed(1)+' s':
-     g.arrival?'必殺暫停':g.boss?'破防 '+g.breaks+' 次　・　'+(g.outro?'殘響':g.part===6?'擊破終式':'對準琴身'):'道中擊破　'+g.kills+' 體')
+     g.arrival?'必殺暫停':g.boss?'破防 '+g.breaks+' 次　・　'+(g.outro?'殘響':g.part===6?'擊破終式':'對準琴身'):'拾取 P　'+g.harvest.picked+(g.harvest.bonus?'　加分 +'+g.harvest.bonus:'　・　滿級後加分'))
  }
 }

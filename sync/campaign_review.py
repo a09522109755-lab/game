@@ -66,7 +66,8 @@ def verify(root, page, base, folder, retry):
         page.keyboard.press('Enter')
     wait("window.runFrame.track==='stage'")
     entry=page.evaluate('entries[1]')
-    assert all(first[k]==entry[k] for k in ('power','level','life','x','score','graze'))
+    assert all(first[k]==entry[k] for k in ('power','level','score','graze'))
+    assert (entry['life'],entry['x'])==(max(first['life'],3),max(first['x'],2))
     assert entry['skill']=='花符・千櫻結界' and entry['bullets']==0 and not entry['cast']
     assert page.evaluate("field===document.querySelector('#field canvas')")
     snap('grove')

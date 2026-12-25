@@ -106,3 +106,18 @@ test('滿火力在終式使用三次 X 後仍須打完七段與落幕',()=>{
  assert.ok(g.outro.at>205.15&&!g.effects.ultimate)
  assert.equal(g.bombs,entry.bombs+Math.floor(g.breaks/3)-3)
 })
+
+test('補命只在連戰低殘機第三及第六次破防，獨立版無補命',()=>{
+ for(const campaign of [false,true]){
+   const g=new SyncBattle('boss',0,{life:2,uses:0})
+   g.campaign=campaign
+   for(let part=0;part<6;part++){
+     g.enter(part)
+     g.hurt(g.boss,g.boss.hp)
+     g.hurt(g.boss,g.boss.max)
+     const supplies=Math.floor((part+1)/3)
+     assert.equal(g.life,2+(campaign?supplies:0))
+     assert.equal(g.bombs,supplies)
+   }
+ }
+})

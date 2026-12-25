@@ -102,6 +102,8 @@ export class SyncBattle extends Battle{
        this.player.inv=90
        this.player.cd=2
      }
+     // Let the last volley leave naturally. Continue moving and collecting.
+     if(this.mist)this.player.cd=2
      super.step(input)
      if(this.defeated)this.shots.n=this.sparks.n=0
      if(!this.life){this.over=true;this.won=false;this.endUltimate()}

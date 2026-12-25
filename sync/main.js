@@ -341,7 +341,8 @@ function hud(t){
  $('skillTime').classList.toggle('spent',!!cast&&!left)
  const every=run.difficulty.resources.breakEvery
  const needed=every-run.breaks%every
- put('goal',release?'':!run.boss?'命中累積火力　・　資源帶入首領戰':
+ put('goal',release?'':!run.boss?(run.mist?'霧散　・　回收 P '+run.harvest.picked:
+   '拾取 P 提升火力　・　滿級後加分'):
    run.part===6?(run.survival?'生存比較　・　撐到曲終':'擊破終式血條才能取勝'):
    needed<=6-run.part-(run.broken?1:0)?'再破防 '+needed+' 次　・　必殺技 ＋1':'保留必殺技迎戰終式')
  monitor(run,debug)

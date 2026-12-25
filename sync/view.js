@@ -159,13 +159,13 @@ export function draw(c,g){
  resonance(c,g)
  if(!g.defeated)telegraph(c,g,circle)
  view.projectiles(c,g)
+ drawItems(c,g)
  drawNotes(c,g,true)
  for(const e of g.enemies){
    if(e.kind===2){bossSprite(c,g,e);continue}
    instrument(c,g,e)
  }
  if(g.outro)fallingLights(c,g)
- drawItems(c,g)
  view.body(c,g)
  for(let i=0;i<g.sparks.n;i++){
    const b=g.sparks.items[i];c.globalAlpha=1-b.age/24;c.fillStyle=colors[b.c];c.fillRect(b.x,b.y,2,4)
@@ -203,6 +203,7 @@ export function draw(c,g){
    c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
    text(c,'擊 破　+ 6,000'+(g.earnedUltimate?'　◆ 必殺 +1':'')+(g.restored?'　♥ 生命 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
  }else if(g.mist){
+   c.globalAlpha=Math.min(1,(t-g.mist.at)*3,Math.max(0,(60-t)*2))
    text(c,'霧　散',280,269,26,'#cbf9ed')
    text(c,'道中回收　P '+g.harvest.picked+(g.harvest.bonus?'　滿級加分 +'+g.harvest.bonus:''),280,310,17)
  }else if(g.upgrade>0){

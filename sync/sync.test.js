@@ -784,3 +784,42 @@ test('grove art: swapping one sheet selects independent native cells without cha
  assert.deepEqual(cells,[0,200,400,600,0,800,0])
  assert.equal(JSON.stringify(charts.stage),before)
 })
+
+test('道中有效傷害只發實物，未拾取不成長，滿級拾取換分且保留場上道具',()=>{
+ for(const power of [19,314,315]){
+   const g=new SyncBattle('stage',0,{power})
+   const e={kind:1,hp:25,x:150,y:200,spark:1}
+   g.hurt(e,23)
+   assert.equal(g.items.n,0)
+   g.hurt(e,200)
+   assert.equal(g.harvest.dropped,1)
+   assert.equal(g.items.n,1)
+   assert.equal(g.chargeDamage,1)
+   assert.equal(g.power,power)
+   const score=g.score
+   g.items.add(450,260,0,0,1)
+   Object.assign(g.items.items[0],{x:g.player.x,y:g.player.y})
+   g.advance(.02)
+   assert.equal(g.items.n,1)
+   assert.equal(g.harvest.picked,1)
+   assert.equal(g.power,Math.min(315,power+1))
+   assert.equal(g.score-score,power===315?200:0)
+   assert.equal(g.level,power===19?2:5)
+ }
+})
+test('霧散清場後只回收既有道具，無新增攻擊、接觸傷害或消散獎勵',()=>{
+ const g=new SyncBattle('stage',56.5,{power:85})
+ g.player.inv=0
+ g.items.add(40,50,0,0,1)
+ const before=[g.kills,g.score,g.life,g.trace.total]
+ assert.ok(g.bullets.n&&g.enemies.length)
+ g.advance(56.53)
+ assert.ok(g.mist.actors.length&&g.mist.lights.length)
+ assert.equal(g.enemies.length+g.bullets.n,0)
+ g.advance(g.song.duration)
+ assert.equal(g.power,86)
+ assert.equal(g.items.n+g.shots.n+g.bullets.n,0)
+ assert.deepEqual([g.kills,g.score,g.life,g.trace.total],before)
+ g.complete()
+ assert.equal(g.arrival.carry.power,86)
+})
