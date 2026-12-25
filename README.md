@@ -8,14 +8,17 @@
 
 | 版本 | 試玩入口 | 已完成的內容 |
 | --- | --- | --- |
+| **兩關連戰** | [dist/campaign.html](dist/campaign.html) | 黃昏神社 → 關卡結算 → 迷霧竹林 → 兩關總結。[交接與實測](docs/campaign/README.md) |
 | 第一關「黃昏神社」v0.3.1 | [dist/index.html](dist/index.html) | 17 組敵人編隊、五級局內火力、擦彈、炸彈、狐嫁四式、真身解放演出與結算存檔 |
 | 第三階段 3.3E+2「迷霧竹林」 | [dist/sync.html](dist/sync.html) | [四種樂器道中試作](docs/ensemble/README.md)（四種樂器妖怪像素候選圖）、連續挑戰、三味線付喪神五個戰鬥姿態、七段雙層音樂戰、千櫻結界、三段終式、獨立尾聲與跳段練習 |
 
-兩個入口可分開遊玩。第二關已可從道中打到終曲。三味線付喪神已使用原創角色立繪，未設定姓名或劇情。終曲音樂採原曲樂句暫接，待替換專屬配樂。多角色選擇、永久升級商店與後續關卡尚未開放。
+單關入口仍可分開遊玩。第二關已可從道中打到終曲。三味線付喪神已使用原創角色立繪，未設定姓名或劇情。終曲音樂採原曲樂句暫接，待替換專屬配樂。多角色選擇、永久升級商店與後續關卡尚未開放。
 
 ## 直接試玩
 
-下載儲存庫的 ZIP 並解壓縮，以桌面版 Chrome 或 Edge 開啟上表中的任一 HTML。兩個檔案都已內嵌圖片、音樂和程式。若在 GitHub 只下載單一檔案，請使用檔案頁面的 **Download raw file**。根目錄的 `index.html` 和 `sync/index.html` 是建置模板。
+**要從頭連玩兩關，請開啟 `dist/campaign.html` 並選「兩關連戰」。** 神社過關後約 5.2 秒自動出發，也可按 Enter 提早前往。Power、剩餘生命、X 次數、分數和擦彈照原值接續。竹林重試會回到進入竹林時的資源，返回標題或重新載入會結束本局。
+
+下載儲存庫的 ZIP 並解壓縮，以桌面版 Chrome 或 Edge 開啟上表中的任一 HTML。三個檔案都已內嵌圖片、音樂和程式。若在 GitHub 只下載單一檔案，請使用檔案頁面的 **Download raw file**。根目錄的 `index.html` 和 `sync/index.html` 是建置模板。
 
 ## 從原始碼啟動
 
@@ -29,15 +32,17 @@ npm run build:all
 npm start
 ```
 
+- 兩關連戰開啟 [http://localhost:3000/campaign.html](http://localhost:3000/campaign.html)
 - 第一關開啟 [http://localhost:3000/](http://localhost:3000/)
 - 第二關開啟 [http://localhost:3000/sync.html](http://localhost:3000/sync.html)
 
-若系統只提供 `python3`，可用 `python3 -m http.server 3000 -d dist` 取代最後一步。修改原始碼後請重新建置，再重新整理網頁。只改單一版本時可分別執行 `npm run build` 或 `npm run build:sync`。
+若系統只提供 `python3`，可用 `python3 -m http.server 3000 -d dist` 取代最後一步。修改原始碼後請重新建置，再重新整理網頁。只改單一版本時可執行 `npm run build:campaign`、`npm run build` 或 `npm run build:sync`。
 
 ## 專案結構
 
 | 路徑 | 用途 |
 | --- | --- |
+| `campaign/` | 連戰入口、跨關資源、第二關音訊與 HUD 轉接 |
 | `src/` | 第一關主程式、戰鬥模擬、碰撞、彈幕、音訊、存檔與演出 |
 | `src/characters/` | 可操控角色定義、射擊方式及繪製模組 |
 | `assets/` | 第一關與共用的精靈、立繪、背景、字型、Ogg 配樂及授權文件 |
@@ -46,9 +51,9 @@ npm start
 | `sync/` | 第二關獨立入口、曲目時間軸、音訊時鐘、戰鬥、測試與竹林背景 |
 | `sync/audio/` | 一般戰〈In-Scale Tsugaru〉和 Boss 戰〈Ritual of the In Scale〉的 MP3 |
 | `tests/` | 第一關、角色擴充、存檔及平衡測試 |
-| `build.js`、`sync/build.js` | 用 esbuild 分別建立兩份離線遊戲 |
+| `build.js`、`sync/build.js` | 用 esbuild 分別建立三份離線遊戲 |
 | `package.json`、`package-lock.json` | npm 指令、相依套件與鎖定版本 |
-| `dist/` | 可直接開啟的兩份單檔遊戲 |
+| `dist/` | 可直接開啟的三份單檔遊戲 |
 
 更多細節見 [架構說明](ARCHITECTURE.md)、[兩關平衡紀錄](BALANCE.md) 和 [第二關音樂同步與測試指南](sync/README.md)。
 
@@ -60,11 +65,11 @@ npm start
 | Shift | 低速集中射擊並顯示受擊判定點 |
 | X | 第一關炸彈，第二關發動「花符・千櫻結界」 |
 | Esc | 暫停或繼續 |
-| T | 第二關開啟時間軸，選段或輸入秒數 |
-| F2 | 第二關切換拍點、攻擊派送時間與彈量監測 |
+| T | 第二關獨立版開啟時間軸，選段或輸入秒數 |
+| F2 | 第二關獨立版切換拍點、攻擊派送時間與彈量監測 |
 | Z 或 Enter | 第一關選單確認。第二關可略過登場，空白鍵也可略過 |
 
-## 第二關試玩
+## 第二關獨立版試玩
 
 **想直接試最後一戰，選「終式試演」**。以 Lv.5 從 175.050 秒的靜寂段開始，179.310 秒亮出符卡，182.150 秒進入終式。預設可受傷，按 T 可另選無傷或低火力練習。
 

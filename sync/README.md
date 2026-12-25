@@ -1,6 +1,6 @@
 # 月影千花　第三階段 3.3E+2 迷霧竹林連戰
 
-用電腦開啟 `dist/sync.html`。這是獨立的第二關音樂測試，第一關仍在 `dist/index.html`。打包後的 HTML 已含兩首 MP3、圖像、字型與遊戲程式。離線 ZIP 只需要解壓縮後開啟其中的 HTML。建議使用新版桌面 Chrome 或 Edge。
+用電腦開啟 `dist/sync.html`。這是獨立的第二關音樂測試，第一關仍在 `dist/index.html`。從神社一路遊玩至竹林請開啟 [兩關連戰](../dist/campaign.html)，重試與存檔差異見[交接紀錄](../docs/campaign/README.md)。打包後的 HTML 已含兩首 MP3、圖像、字型與遊戲程式。離線 ZIP 只需要解壓縮後開啟其中的 HTML。建議使用新版桌面 Chrome 或 Edge。
 
 ## 試玩
 

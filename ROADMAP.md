@@ -8,8 +8,9 @@
 | [43653ea](https://github.com/a09522109755-lab/game/commit/43653ea) 至 [42ef2fd](https://github.com/a09522109755-lab/game/commit/42ef2fd) | 第二關由生存原型改為需擊破終式，加入連戰、登場、結界及三段終式。3.3E 為玩家肯定的樂句、節奏與收束基準 |
 | [6a0316f](https://github.com/a09522109755-lab/game/commit/6a0316f) 至 [3da6ff4](https://github.com/a09522109755-lab/game/commit/3da6ff4) | 3.4 戰鬥小圖與短版試打，3.3E+1 回到原編排、調整資源。舊預設供比較 |
 | [5df6bf9](https://github.com/a09522109755-lab/game/commit/5df6bf9) | 現行迷霧竹林 3.3E+2。雙層演奏、23 個特殊拍、返奏與五姿態。[版本證據](docs/3.3E-plus2/README.md) |
+| [1dffa28](https://github.com/a09522109755-lab/game/commit/1dffa28) | [兩關連戰](docs/campaign/README.md)，神社過關後原值進竹林，失敗可從竹林入口重試 |
 
-兩個 HTML 可獨立離線遊玩。npm 套件版本沿用第一關編號。品質工具更新不另升遊戲版本。啟動與素材清單見 [README](README.md)。
+三個 HTML 可獨立離線遊玩。npm 套件版本沿用第一關編號。品質工具更新不另升遊戲版本。啟動與素材清單見 [README](README.md)。
 
 ## 目前的效能風險
 

@@ -1,6 +1,6 @@
 """Reuse the offline test server and sampler. Never ship test inputs."""
 import json
-from review import VIEW
+from review import VIEW, PROBE, measure
 
 
 def verify(root, page, base, folder, retry):
@@ -46,6 +46,7 @@ def verify(root, page, base, folder, retry):
     def profile():
         return page.evaluate("JSON.parse(localStorage.getItem('tsukikage.v1'))")
     if retry:
+        page.evaluate(PROBE)
         page.evaluate('window.quick=true')
     page.keyboard.press('Enter')
     wait('window.runFrame?.time>800')
@@ -127,6 +128,14 @@ def retry_check(page,wait,snap,profile,entry,saved):
     page.locator('#choices button').nth(1).click()
     match(3)
     page.keyboard.down('Shift')
+    # Fixed inputs and no screenshots inside the two sampling windows.
+    for start in (4,34.12):
+        wait(f'runFrame.clock>={start} || !!runFrame.over')
+        if page.evaluate('!!runFrame.over'):
+            break
+        page.evaluate('framesQA.length=0')
+        wait(f'runFrame.clock>={start+5} || !!runFrame.over')
+        print('stage fps',start,measure(page.evaluate('framesQA')),flush=True)
     wait("document.body.dataset.scene==='end'||!!runFrame.arrival")
     if page.evaluate('!!runFrame.arrival'):
         count=page.evaluate('runFrame.bombs')

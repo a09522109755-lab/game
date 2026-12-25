@@ -38,18 +38,19 @@ test('門檻兩側按原值計算，零次 X、殘機和角色資源不吃練習
  }
 })
 
-function predict(g){
+function predict(g,casts=[]){
  let keys
  const parts=new Map()
  for(let f=0;f<60*300&&!g.over&&!g.defeated;f++){
    if(f%6===0)keys=choose(g)
+   if(casts.includes(f/60))assert.ok(g.bomb())
    g.advance((f+1)/60,keys)
    if(g.boss&&!parts.has(g.part))parts.set(g.part,[g.clock,g.boss.max])
    if(g.track==='stage'&&g.clock>=60){g.advance(g.song.duration);g.complete()}
  }
  return [...parts.values()]
 }
-function journey(start){
+function journey(start,casts=[]){
  const stage=enterGrove(start)
  predict(stage)
  assert.ok(stage.arrival)
@@ -57,7 +58,7 @@ function journey(start){
  assert.equal(stage.bullets.n+stage.shots.n+stage.enemies.length,0)
  const boss=new SyncBattle('boss',0,{carry:stage.arrival.carry})
  assert.deepEqual(resources(boss),resources(stage))
- const parts=predict(boss)
+ const parts=predict(boss,casts)
  assert.equal(parts.length,7)
  assert.equal(parts[6][1],2660)
  assert.ok(Math.abs(parts[6][0]-finaleStart)<.02)
@@ -68,7 +69,7 @@ function journey(start){
  boss.complete()
  assert.ok(boss.won&&boss.over&&!boss.survival&&!boss.training)
  console.log(JSON.stringify({start:resources(start),boss:resources(stage),final:resources(boss),
-   breaks:boss.breaks,defeat:boss.outro.at,end:boss.outro.end,peak:boss.trace.peak}))
+   casts,breaks:boss.breaks,defeat:boss.outro.at,end:boss.outro.end,peak:boss.trace.peak}))
  return boss
 }
 test('低、中、滿 Power 經竹林道中和七段，保留完整終式與尾聲',()=>{
@@ -97,4 +98,10 @@ test('實際神社通關後只入帳一次，失敗重試不重付，連戰通�
  assert.equal(disk.best,entry.score)
  assert.equal(disk.coins,entry.coins)
  delete globalThis.localStorage
+})
+
+test('滿火力在終式使用三次 X 後仍須打完七段與落幕',()=>{
+ const g=journey({...entry,power:315},[189.15,196.15,205.15])
+ assert.ok(g.outro.at>205.15&&!g.effects.ultimate)
+ assert.equal(g.bombs,entry.bombs+Math.floor(g.breaks/3)-3)
 })
