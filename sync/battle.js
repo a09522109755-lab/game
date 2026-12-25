@@ -4,7 +4,7 @@ import {Battle,distance} from '../src/battle.js'
 import {Trace} from './trace.js'
 import {syncMio} from './ultimate.js'
 import {beginArrival} from './arrival.js'
-import {balance as cfg,profile,practiceLimits} from './difficulty.js'
+import {balance as cfg,relay,profile,practiceLimits} from './difficulty.js'
 import {songs,eventsFor,Cursor,section,finaleStart} from './timeline.js'
 import {cadence,arrangement,loopAt,cycle} from './finale-score.js'
 import {position,cue} from './patterns.js'
@@ -23,6 +23,8 @@ export class SyncBattle extends Battle{
    this.shortFinale=shortFinale
    this.difficulty=profile(preset)
    this.chart=eventsFor(track,this.difficulty)
+   this.campaign=!!carry?.campaign
+   if(track==='stage')this.harvest={dropped:0,picked:0,value:relay.overflowScore,bonus:0}
    this.track=track;this.song=songs[track]
    this.training=training;this.offset=offset
    const {resources}=this.difficulty
@@ -138,8 +140,16 @@ export class SyncBattle extends Battle{
  hurt(e,n,source){
    if(source==='petal'&&this.part===6&&this.boss)n=cfg.finalePetal
    if(!this.life||this.warming||e.dead||this.over||this.defeated)return
-   if(!this.broken)this.gain(Math.min(e.hp,n))
+   if(e.kind===2&&!this.broken)this.gain(Math.min(e.hp,n))
    if(e.kind!==2){
+     // The original damage budget mints physical tokens, never instant Power.
+     this.chargeDamage+=Math.min(e.hp,n)
+     const value=Math.floor(this.chargeDamage/cfg.damagePerPower)
+     if(value){
+       this.chargeDamage%=cfg.damagePerPower
+       this.items.add(Math.max(16,Math.min(544,e.x)),Math.max(54,e.y),0,-1.6,value)
+       this.harvest.dropped+=value
+     }
      e.hp-=n;e.flash=3;this.score+=n*10
      if(e.hp<=0){
        e.dead=true;this.score+=600;this.kills++;this.burst(e,e.spark,20);this.event('pop')
@@ -152,6 +162,8 @@ export class SyncBattle extends Battle{
      this.broken=true;this.breaks++;this.breakAt=this.clock
      this.score+=cfg.breakScore;this.burst(e,1,32);this.event('upgrade')
      this.gain(0,cfg.breakPower)
+     this.restored=this.campaign&&this.earnedUltimate&&this.life<relay.restoreBelow
+     if(this.restored)this.life++
      if(this.earnedUltimate)this.bombs++
      if(this.part===6)this.release()
    }

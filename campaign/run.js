@@ -1,4 +1,5 @@
 import {SyncBattle} from '../sync/battle.js'
+import {relay} from '../sync/difficulty.js'
 import {syncMio} from '../sync/ultimate.js'
 import {prepareHero} from '../src/character.js'
 import {save,write,settle} from '../src/save.js'
@@ -15,6 +16,9 @@ export function clearShrine(g){
  save.unlocked=Math.max(2,save.unlocked)
  return {entry,saved:settle(g)}
 }
+export function provisions({life,bombs}){
+ return {life:Math.max(relay.life,life),bombs:Math.max(relay.bombs,bombs)}
+}
 export function enterGrove(entry,options={}){
  if(entry.id!==syncMio.id)throw Error('找不到竹林的角色技能')
  const hero=prepareHero(syncMio,save.skills)
@@ -23,7 +27,7 @@ export function enterGrove(entry,options={}){
  // Cross-stage start uses a fresh spawn, not the within-stage Boss carry
  // (which grants arrival protection and restores position and options).
  const g=new SyncBattle('stage',0,{event:options.event,offset:options.offset,hero,power})
- Object.assign(g,{life,bombs,score,graze})
+ Object.assign(g,provisions(entry),{score,graze,campaign:true})
  return g
 }
 export function finishCampaign(g){

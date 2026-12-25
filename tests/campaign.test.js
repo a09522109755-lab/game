@@ -20,18 +20,19 @@ test('拒絕未完成、失敗或非神社的交接',()=>{
  assert.throws(()=>checkpoint({...shrine,stage:{id:'sync'}}))
  assert.ok(Object.isFrozen(entry))
 })
-test('門檻兩側按原值計算，零次 X、殘機和角色資源不吃練習預設',()=>{
+test('門檻兩側按原值計算，連戰入場保底不覆蓋較高資源',()=>{
  for(const [power,level] of [[0,1],[19,1],[20,2],[84,2],[85,3],[179,3],[180,4],[314,4],[315,5]]){
    for(const [life,bombs] of [[1,0],[2,1],[5,3]]){
      const start={...entry,power,life,bombs}
      const g=enterGrove(start)
-     assert.deepEqual(resources(g),resources(start))
+     const expected=[power,Math.max(3,life),Math.max(2,bombs),entry.score,entry.graze]
+     assert.deepEqual(resources(g),expected)
      assert.equal(g.level,level)
      assert.equal(g.hero.ultimate,senka)
-     assert.equal(g.bomb(),bombs>0)
+     assert.ok(g.bomb())
      g.advance(.6)
      const retry=enterGrove(start)
-     assert.deepEqual(resources(retry),resources(start))
+     assert.deepEqual(resources(retry),expected)
      assert.ok(!retry.player.inv&&!retry.effects.ultimate&&!retry.time)
      assert.equal(retry.shots.n+retry.bullets.n+retry.items.n+retry.sparks.n+retry.enemies.length+retry.options.length,0)
    }

@@ -50,7 +50,7 @@ function home(){
 }
 function help(){
  const hero=selectedHero(save)
- dialog('help','HOW TO PLAY','操作說明',rows([['移動','W A S D　／　方向鍵'],[hero.modes[0],'進入戰鬥即開火'],['低速・'+hero.modes[1],'按住 Shift'],['炸彈・清除敵彈','X'],['暫停遊戲','Esc']])+'<p>'+hero.powerHint+'<br>按住 Shift 顯示判定點，每顆擦彈可得 '+hero.grazePoints+' 分。<br>'+(series?'擊破狐嫁四式後，生命、火力及 X 次數帶入竹林。<br>第二關按 X 展開千櫻結界，攔截用盡請立即閃避。':'跟隨下方箭頭瞄準狐嫁，擊破四式即可通關。')+'</p>',[['返回標題',home]])
+ dialog('help','HOW TO PLAY','操作說明',rows([['移動','W A S D　／　方向鍵'],[hero.modes[0],'進入戰鬥即開火'],['低速・'+hero.modes[1],'按住 Shift'],['炸彈・清除敵彈','X'],['暫停遊戲','Esc']])+'<p>'+hero.powerHint+'<br>按住 Shift 顯示判定點，每顆擦彈可得 '+hero.grazePoints+' 分。<br>'+(series?'火力原值帶入竹林，入場至少 3 命、2 次 X。<br>第二關按 X 展開千櫻結界，攔截用盡請立即閃避。':'跟隨下方箭頭瞄準狐嫁，擊破四式即可通關。')+'</p>',[['返回標題',home]])
 }
 function updateSound(){
  $('waves').setAttribute('d',save.muted?'M16 10l5 5m0-5l-5 5':'M16 9q3 3 0 6m3-9q6 6 0 12')
@@ -153,11 +153,14 @@ function stats(){
  }
 }
 function interlude(){
+ const supply=series.provisions(entry)
+ const note=supply.life!==entry.life||supply.bombs!==entry.bombs?
+   '竹林補給後　生命 '+supply.life+' ／ 必殺 '+supply.bombs:'生命與必殺次數原值繼承'
  dialog('crossing','STAGE  01    ✦    CLEAR','黃昏神社',
    rows([['累計分數',points(entry.score)],['擊破　／　擦彈',entry.kills+'　／　'+entry.graze],
      ['火力　Lv. '+run.level,'Power　'+entry.power],['生命　／　必殺技',entry.life+'　／　'+entry.bombs],
      ['神社金幣','＋'+entry.coins]])+
-   '<p>生命與火力原值繼承<br>剩餘炸彈轉為等量的千櫻結界</p><div class="count"><i></i></div>',
+   '<p>Power 原值繼承　・　X 千櫻結界<br>'+note+'</p><div class="count"><i></i></div>',
    [['前往竹林',()=>{requested=true}]])
  if(!buffers&&!loading){
    const ticket=loading=series.prepare()

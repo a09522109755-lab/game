@@ -16,7 +16,7 @@ export function monitor(g,debug){
  const tr=g.trace,e=tr.attack
  const response=g.boss?cues:grove
  const age=e?g.audioAt-e.actual:Infinity
- const [caption,tint]=g.defeated?['終曲擊破　✦　殘響','#ffda80']:
+ const [caption,tint]=g.mist?['霧散　・　回收道具','#b3f4ec']:g.defeated?['終曲擊破　✦　殘響','#ffda80']:
    g.wind&&g.clock-g.windAt<g.difficulty.accompaniment.lead&&!g.broken?
      ['舉撥　・　'+shapeNames[g.wind.shape]+'將至','#ffcb87']:
    g.rest?[g.bullets.n?'休止　・　留意殘彈':'休止　・　調整站位','#adbfce']:

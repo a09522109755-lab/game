@@ -1,0 +1,75 @@
+// Input-only comparison, no damage suppression or access to upcoming chart events.
+import {Battle} from '../src/battle.js'
+import {SyncBattle} from '../sync/battle.js'
+import {checkpoint,enterGrove} from '../campaign/run.js'
+import {seeded,route} from './balance.js'
+import {choose} from './route.js'
+import {observe} from './finale.js'
+const round=n=>Math.round(n*100)/100
+const stats=g=>[g.power,g.life,g.bombs,g.graze,g.score]
+function drive(g,lag,mode='focus',use=true){
+ const actors=new Set(),hit=[],cast=[],voices={},queue=[]
+ let last,input,peak=0,latePeak=0
+ const initial=stats(g)
+ for(let f=0;f<60*300&&!g.over&&!g.defeated;f++){
+   if(f%6===0){
+     if(lag){
+       // Last observed positions, extrapolated linearly. No turn/radius data.
+       const frame=observe(g,last);last=frame
+       queue.push({frame,target:g.enemies.find(e=>e.kind===2)?.x??280})
+       input={shift:true}
+       if(queue.length>lag/6){
+         const {frame:{dots},target}=queue.shift()
+         let close=0
+         for(const b of dots){
+           b.x+=lag*b.vx;b.y+=lag*b.vy
+           if(Math.hypot(b.x-g.player.x,b.y-g.player.y)<55)close++
+         }
+         input=choose({player:g.player,enemies:[],bullets:{n:dots.length,items:dots}},true,target)
+         if(use&&close>=3&&!g.player.inv&&g.bomb())cast.push(round(f/60))
+       }
+     }else if(!g.track)input=route(g,mode)
+     else input=choose(g,mode!=='wide',mode==='follow'?g.enemies.at(-1)?.x:280)
+   }
+   const life=g.life
+   if(g.track)g.advance((f+1)/60,input)
+   else g.step(input)
+   if(g.life<life)hit.push(round(f/60))
+   if(g.track==='stage'){
+     for(const e of g.enemies)actors.add(e)
+     if(f>=47.585*60)latePeak=Math.max(latePeak,g.bullets.n)
+     if(g.clock>=60){g.advance(g.song.duration);g.complete()}
+   }
+   peak=Math.max(peak,g.bullets.n)
+ }
+ if(g.defeated){g.advance(g.outro.end);g.complete()}
+ const metrics={initial,end:stats(g),hit,cast,peak,won:!!g.won}
+ if(g.track==='stage'){
+   let ages=0,played=0,late=0
+   for(const e of actors){
+     ages+=e.age
+     if(!e.played)continue
+     played++
+     const key=e.seat.instrument
+     voices[key]=(voices[key]||0)+1
+     if(e.seat.strike>=47.585)late++
+   }
+   Object.assign(metrics,{actors:actors.size,sec:round(ages/actors.size/60),played,late,voices,latePeak,kills:g.kills,items:g.harvest})
+ }
+ if(g.boss)Object.assign(metrics,{breaks:g.breaks,seconds:round(g.outro?.at??g.clock)})
+ return metrics
+}
+for(const mode of ['focus','wide','follow']){
+ const row={mode,road:drive(new SyncBattle('stage',0,{power:315}),0,mode)}
+ console.log(JSON.stringify(row))
+}
+for(const [seed,lag,mode,use] of [[1,0,'focus'],[5,0,'wide'],[1,12],[2,12],[3,18],[4,18],[6,24],[1,12,undefined,false]]){
+ const g=new Battle(undefined,undefined,undefined,{random:seeded(seed)})
+ const row={seed,lag,mode,use,shrine:drive(g,lag,mode,use)}
+ if(g.won){
+   const road=enterGrove(checkpoint(g))
+   row.road=drive(road,lag,'focus',use)
+   if(road.arrival)row.boss=drive(new SyncBattle('boss',0,{carry:road.arrival.carry}),lag,'focus',use)
+ }
+ console.log(JSON.stringify(row))
+}

@@ -694,7 +694,7 @@ test('grove: every attack has one live musician, rests and raw Hats are silent',
  g.hero.fire=()=>{}
  const hits=charts.stage.filter(e=>['primary','secondary'].includes(e.role))
  const bells=hits.filter(e=>e.type==='bell')
- assert.equal(bells.length,13)
+ assert.equal(bells.length,16)
  assert.ok(bells.every(b=>charts.stage.some(e=>e.type==='hat'&&e.at===b.at)))
  assert.equal(new Set(hits.map(e=>e.at)).size,hits.length)
  assert.equal(charts.stage.filter(e=>e.type==='entry').length,hits.length)
@@ -715,7 +715,7 @@ test('grove: every attack has one live musician, rests and raw Hats are silent',
  g.advance(g.song.duration)
  assert.deepEqual(heard,hits)
  assert.equal(g.enemies.length,0)
- assert.equal(g.trace.total,354)
+ assert.equal(g.trace.total,397)
  assert.equal(g.part,4)
 })
 
@@ -759,7 +759,7 @@ test('grove: central delayed route is replayable without X, damage or an early e
    assert.equal(bombs,3)
    assert.equal(life,5)
    assert.equal(g.level,2)
-   assert.equal(g.trace.total,354)
+   assert.equal(g.trace.total,397)
    return {codes,power,score:g.score}
  }
  const actual=run()

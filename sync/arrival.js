@@ -3,7 +3,7 @@ export const entrance={title:'三味線付喪神',name:''}
 export function capture(g){
  const {life,bombs,power,score,chargeDamage,kills,graze,hero}=g
  const {x,y,focus}=g.player
- return {life,bombs,power,score,chargeDamage,kills,graze,hero,player:{x,y,focus},
+ return {campaign:g.campaign,life,bombs,power,score,chargeDamage,kills,graze,hero,player:{x,y,focus},
    options:g.options.map(o=>({...o}))}
 }
 export function beginArrival(g){

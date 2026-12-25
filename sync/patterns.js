@@ -48,7 +48,16 @@ export function cue(g,e){
    if(type==='act'){g.act=i;g.actAt=at}
    if(type==='lane'&&(g.layer==='all'||g.layer==='kick')){g.laneAt=at;g.lane=i}
    if(type==='warning')g.warn=at
-   if(type==='resolve')g.resolving=true
+   if(type==='resolve'){
+     g.resolving=true
+     if(g.track==='stage'){
+       // Transfer to non-interactive visuals before the collision step.
+       const lights=g.bullets.items.slice(0,g.bullets.n).map(({x,y})=>({x,y}))
+       g.mist={at,lights,actors:g.enemies.splice(0)}
+       g.bullets.n=0
+       for(let j=0;j<g.items.n;j++)g.items.items[j].tracking=true
+     }
+   }
    if(type==='drop'){g.dropAt=at;g.rest=false}
    return
  }

@@ -130,3 +130,34 @@ def journey(page, jump, folder):
             print(name, page.locator('#timer').text_content(),
                   page.locator('#signal').text_content(), flush=True)
             page.screenshot(path=folder/(name+'.png'))
+
+
+def ensemble(page, folder, jump, errors):
+    """Time the score without PNG encoding, then photograph the same passage."""
+    folder.mkdir(parents=True,exist_ok=True)
+    page.set_viewport_size(VIEW)
+    page.evaluate(PROBE)
+    results=[]
+    for mode in ('spread','focus','photos'):
+        jump(45,'stage',loadout=(5,3,315),training=False,debug=mode!='photos')
+        if mode=='focus':
+            page.keyboard.down('Shift')
+        def wait(t):
+            page.wait_for_function("t=>parseFloat(document.querySelector('#timer').textContent.slice(3))>=t",arg=t,timeout=16000)
+        if mode=='photos':
+            for t in (48.9,51.67,54.23,55.22,56.85,58.5):
+                wait(t)
+                page.screenshot(path=folder/(str(t)+'.png'))
+            break
+        wait(47.585)
+        page.evaluate('framesQA.length=0;cuesQA.clear()')
+        wait(56.51)
+        result=measure(page.evaluate('framesQA'))
+        cues=page.evaluate('[...cuesQA]')
+        delta=[abs(float(s.split()[-1])-float(s.split()[-3])) for s in cues]
+        result.update(mode=mode,events=len(cues),maxErrorMs=round(1000*max(delta)))
+        print(result,flush=True)
+        assert not errors and result['maxErrorMs']<200
+        results.append(result)
+        page.keyboard.up('Shift')
+    (folder/'ensemble.json').write_text(json.dumps(results,indent=2))

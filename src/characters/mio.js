@@ -14,7 +14,7 @@ function positionOptions(g){
 
 // Each cast owns its timer. The definition itself is shared across runs.
 const ultimate={
- duration:90,
+ name:'炸彈',portrait:'mio',intro:42,duration:90,
  activate(g){
    g.clear()
    g.player.inv=135

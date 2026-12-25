@@ -1,3 +1,4 @@
+import {drawItems} from '../src/power-view.js'
 import {sheets} from './instrument-assets.js'
 import {loadSheets} from './instrument-art.js'
 import {announce,actView,fallingLights,phaseInfo} from './finale-view.js'
@@ -142,6 +143,18 @@ export function draw(c,g){
      circle(c,x,96,r+3,'#b4efff45')
    }
  }
+ if(g.mist){
+   const age=t-g.mist.at
+   c.save()
+   c.globalAlpha=Math.max(0,1-age/1.45)
+   c.translate(0,-age*24)
+   if(age<1.45)for(const e of g.mist.actors)instrument(c,g,e)
+   c.fillStyle='#d8fff5'
+   if(age<1)for(const b of g.mist.lights)c.fillRect(b.x,b.y-age*42,2,5)
+   c.restore()
+   c.fillStyle='rgba(174,221,228,'+(.19*Math.sin(Math.min(1,age/3.5)*Math.PI))+')'
+   c.fillRect(0,47,560,753)
+ }
  stageImpulse(c,g,t)
  resonance(c,g)
  if(!g.defeated)telegraph(c,g,circle)
@@ -152,6 +165,7 @@ export function draw(c,g){
    instrument(c,g,e)
  }
  if(g.outro)fallingLights(c,g)
+ drawItems(c,g)
  view.body(c,g)
  for(let i=0;i<g.sparks.n;i++){
    const b=g.sparks.items[i];c.globalAlpha=1-b.age/24;c.fillStyle=colors[b.c];c.fillRect(b.x,b.y,2,4)
@@ -187,9 +201,14 @@ export function draw(c,g){
    // The final act and its announcement are drawn behind the bullets.
  }else if(t-g.breakAt<1.25&&g.broken){
    c.globalAlpha=Math.min(1,(1.25-t+g.breakAt)*3)
-   text(c,'擊 破　+ 6,000'+(g.earnedUltimate?'　◆ 必殺 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
+   text(c,'擊 破　+ 6,000'+(g.earnedUltimate?'　◆ 必殺 +1':'')+(g.restored?'　♥ 生命 +1':''),280,250-(t-g.breakAt)*18,18,'#ffda80')
+ }else if(g.mist){
+   text(c,'霧　散',280,269,26,'#cbf9ed')
+   text(c,'道中回收　P '+g.harvest.picked+(g.harvest.bonus?'　滿級加分 +'+g.harvest.bonus:''),280,310,17)
  }else if(g.upgrade>0){
    text(c,'火 力 提 升　Lv. '+g.level,280,240,20,'#92ffde')
+ }else if(!g.boss&&t>=47.585&&t<48.75&&!g.effects.ultimate){
+   text(c,'群 妖 合 奏',280,77,20,'#ffe8a5')
  }else if(t-start[0]<1.55&&!g.effects.ultimate){
    c.globalAlpha=Math.min(1,(1.55-t+start[0])*3)
    text(c,start[1],280,270,27)

@@ -15,6 +15,7 @@ mode.add_argument('--journey', type=Path, help='capture the entire stage and bos
 mode.add_argument('--full', action='store_true', help='play the entire boss track in real time')
 mode.add_argument('--finale', action='store_true', help='play the Lv.5 finale, pause during the coda and resume')
 mode.add_argument('--screenshots', type=Path, help='verify the visible sprite and save Chromium screenshots')
+mode.add_argument('--ensemble',type=Path,help='compare the climax under maximum spread and focus')
 mode.add_argument('--grove', type=Path, help='capture a damage-enabled continuous road and its handoff')
 mode.add_argument('--grove-fps', type=Path, help='same continuous inputs and F2 windows without PNG capture')
 mode.add_argument('--grove-poses', type=Path, help='capture unscaled native canvases at four attack cues')
@@ -97,6 +98,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         assert abs(page.evaluate('starts.at(-1)[2]')-t)<.002
     if args.review:
         review.run(browser, page, jump, watch, errors, f'http://127.0.0.1:{server.server_port}/index.html')
+    elif args.ensemble:
+        from grove_review import ensemble
+        ensemble(page,args.ensemble,jump,errors)
     elif args.grove_poses:
         from grove_review import poses
         poses(page, args.grove_poses)

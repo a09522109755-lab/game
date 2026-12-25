@@ -7,27 +7,33 @@ export const instruments={
  bells:{hp:9,r:14,spark:3}
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
+// Come in from the flanks, then pass across the player's line of fire.
+function wingOffset(seat,approach){
+ return seat.wing?175*approach:100*approach**2
+}
 export function moveInstrument(g,e){
  const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike
  const bell=instrument==='bells'
  const approach=clamp(-t/lead)
+ const entrance=wingOffset(e.seat,approach)
  const exit=clamp((t-.29)/(bell?1.8:2.53))
  // Ease in, hold for the strike, sweep through the firing lane and peel away.
  const arch=Math.sin(Math.PI*exit)
  if(action==='sub'){
    // Bass drums defend the wings. Following one is an optional Power trade.
-   e.x=x+side*(100*approach**2-48*arch+245*exit**3)
+   e.x=x+side*(entrance-48*arch+245*exit**3)
    e.y=y-(y+48)*approach**3+90*arch-290*exit**5
    if(exit===1)e.dead=true
    return
  }
  const across=2*exit-1
- e.x=x+side*100*approach**2-(x-280)*(1+.52*across+.48*across**3)
+ e.x=x+side*entrance-(x-280)*(1+.52*across+.48*across**3)
  e.y=y-(y+48)*approach**3+arch*(bell?200-74*row:132)-300*exit**7
  if(exit===1)e.dead=true
 }
 export function perform(g,event){
  const {seat,type,at,i}=event
+ if(g.resolving)return
  if(type==='entry'){
    const e={seat,kind:1,age:0,flash:0,...instruments[seat.instrument]}
    moveInstrument(g,e)
@@ -48,8 +54,8 @@ export function perform(g,event){
  e.played=true
  if(type==='kick'){
    g.lastKick=at
-   const n=at===g.dropAt?18:late?16:12
-   for(let j=0;j<n;j++)g.fire(seat,down+Math.PI*2*(j+.5*(i%2))/n,2.04,0)
+   const n=seat.chorus?18:at===g.dropAt?18:late?16:12
+   for(let j=0;j<n;j++)g.fire(seat,down+Math.PI*2*(j+.5*(i%2))/n,2.04,0,seat.chorus?(i%2?1:-1)*.002:0)
  }else if(type==='sub'){
    g.bass=at
    const inward=side*.23

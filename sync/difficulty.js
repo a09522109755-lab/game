@@ -1,4 +1,5 @@
 // Stage 02 only. Velocities and delays use 60 Hz simulation steps.
+export const relay={life:3,bombs:2,restoreBelow:4,overflowScore:200}
 export const balance={
  lives:5,bombs:3,startPower:20,damagePerPower:24,breakPower:10,
  hp:[480,470,1920,1350,3000,260,2660],

@@ -1,3 +1,5 @@
+import {banner} from './skill-banner.js'
+import {drawItems} from './power-view.js'
 import {cutin,victory} from './cutins.js'
 import {W,H} from './battle.js'
 import {returnFrame,releaseFrames} from './ritual.js'
@@ -31,14 +33,6 @@ function glow(c,r,list){
 const orbs=colors.map((col,i)=>stamp(24,24,c=>glow(c,12,i>=5?
  [[0,'#fff6cf'],[.16,'#fff6cf'],[.29,col],[.44,col],[.49,'#fff6e6'],[.54,'#180921'],[.59,col+'9a'],[1,col+'00']]:
  [[0,'white'],[.22,'white'],[.41,col],[.46,'#fff'],[.51,col],[.57,'#1c0d30'],[.61,col+'76'],[1,col+'00']])))
-const powerIcons=[0,1].map((v,i)=>stamp(38,38,c=>{
- let s=i?12:10
- c.shadowBlur=6;c.shadowColor='#ff6489'
- c.fillStyle='#450c2d';c.fillRect(-s-2,-s-2,2*s+4,2*s+4)
- c.fillStyle=i?'#ffcf68':'#fff3dc';c.fillRect(-s,-s,2*s,2*s)
- c.shadowBlur=0;c.fillStyle=i?'#a64218':'#bc1244';c.fillRect(2-s,2-s,2*s-4,2*s-4)
- c.fillStyle='white';c.textAlign='center';c.font='bold '+(s+5)+'px Georgia';c.fillText('P',0,5)
-}))
 const aura=stamp(180,180,c=>glow(c,90,[[0,'#ff897aaa'],[1,'#ad257500']]))
 function circle(c,x,y,r,color,width=1){
  c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle=color;c.lineWidth=width;c.stroke()
@@ -111,10 +105,7 @@ export function render(c,g){
    if(e.flash){c.globalAlpha=.45;c.globalCompositeOperation='lighter';sprite(c,art[e.image],e.x,e.y,e.width);c.globalCompositeOperation='source-over';c.globalAlpha=1}
  }
  if(!g.finish&&!g.over){
-   for(let i=0;i<g.items.n;i++){
-     let b=g.items.items[i]
-     c.drawImage(powerIcons[b.c>=20?1:0],b.x-19,b.y-19)
-   }
+   drawItems(c,g)
    if(g.upgrade){
      let age=84-g.upgrade
      c.globalAlpha=Math.min(.9,g.upgrade/20)
@@ -165,6 +156,11 @@ export function render(c,g){
      c.globalAlpha=(releaseFrames-g.reveal.frame)/(releaseFrames-returnFrame)
      c.fillStyle='#090817';c.fillRect(0,0,W,H)
    }
+ }
+ const cast=g.effects.ultimate,skill=g.hero.ultimate
+ if(cast&&skill?.portrait&&!g.finish&&!g.reveal){
+   const age=skill.duration-cast.remaining
+   if(age<skill.intro)banner(c,g,{age},skill,label)
  }
  if(g.won&&g.finish)victory(c,g)
  c.restore()

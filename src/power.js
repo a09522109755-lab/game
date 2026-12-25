@@ -7,7 +7,15 @@ export function drop(g,e,role=e.role){
 }
 function collect(g,b){
  const {thresholds,maximum}=g.hero
- if(g.power===g.hero.maximum)return
+ if(g.harvest){
+   g.harvest.picked+=b.c
+   const extra=Math.max(0,g.power+b.c-maximum)
+   if(extra){
+     g.score+=extra*g.harvest.value
+     g.harvest.bonus+=extra*g.harvest.value
+     if(g.power===maximum){g.burst(b,1,6);g.event('pickup');return}
+   }
+ }else if(g.power===maximum)return
  g.power=Math.min(maximum,g.power+b.c)
  g.burst(b,1,6)
  if(g.power<thresholds[g.level])g.event('pickup')
@@ -25,7 +33,7 @@ export function moveItems(g){
    const b=items.items[i],dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy)
    if(d<22){
      collect(g,b);items.drop(i)
-     if(g.power===g.hero.maximum){
+     if(!g.harvest&&g.power===g.hero.maximum){
        for(let j=0;j<items.n;j++)g.burst(items.items[j],1,4)
        items.n=0
        break

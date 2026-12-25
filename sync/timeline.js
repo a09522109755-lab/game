@@ -75,7 +75,7 @@ export function chartFor(id,preset=presets[defaultPreset]){
    if(preset.accompaniment)overlay(events,song.parts,song.duration,preset.accompaniment,loopAt)
  }else{
    orchestrate(events)
-   transition(59.15,'resolve')
+   transition(song.parts.at(-1)[0],'resolve')
  }
  return events.sort((a,b)=>a.at-b.at||priority[a.role]-priority[b.role])
 }

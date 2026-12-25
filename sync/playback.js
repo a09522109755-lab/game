@@ -25,7 +25,7 @@ export function playback(audio,level){
   }
   return concert.music
  }
- const fxMap={bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
+ const fxMap={pickup:[990,.15,1320],bomb:[180,.55,53],graze:[1570,.07,2170],hit:[330,.42,42],
   upgrade:[660,.32,1320],pop:[270,.14,65],victory:[440,.7,880],shot:[970,.048,420]}
  let lastShot=-1
  function effect(id,hero){
