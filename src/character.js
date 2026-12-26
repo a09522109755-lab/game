@@ -26,9 +26,8 @@ export function selectedHero(profile,characters=roster){
  return characters.find(h=>h.starter)
 }
 
-// Shared, per-skill rules will be populated when permanent upgrades ship.
-// A rule receives a fresh stat snapshot and the account-wide skill level.
-export const growthRules={}
+import {growthRules} from './progression.js'
+export {growthRules}
 export function prepareHero(definition,skills={},rules=growthRules){
  const hero={...definition,thresholds:[...definition.thresholds]}
  for(const [skill,apply] of Object.entries(rules)){

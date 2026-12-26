@@ -1,3 +1,4 @@
+import {advanceRush,windUp} from '../src/rush.js'
 // Musical enemies are regular kind 1 actors. Each run owns its actors, never
 // the shared score. Bounds, shots, grazing, rewards and time use SyncBattle.
 export const instruments={
@@ -15,7 +16,10 @@ function wingOffset(seat,approach){
  const u=Math.min(1,approach/.60)
  return 175*approach*u*(2-u)
 }
+// Three bass replies finish before the next rest and the final ensemble.
+const charges=new Set([17.33,37.99,43.585])
 export function moveInstrument(g,e){
+ if(e.dash)return advanceRush(e)
  const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike
  const bell=instrument==='bells'
  const approach=clamp(-t/lead)
@@ -27,6 +31,7 @@ export function moveInstrument(g,e){
    // Bass drums defend the wings. Following one is an optional Power trade.
    e.x=x+side*(entrance-48*arch+245*exit**3)
    e.y=y-(y+48)*approach**3+90*arch-290*exit**5
+   if(e.played&&t>=.65&&t<.65+1/60)windUp(g,e)
    if(exit===1)e.dead=true
    return
  }
@@ -40,6 +45,10 @@ export function perform(g,event){
  if(g.resolving)return
  if(type==='entry'){
    const e={seat,kind:1,age:0,flash:0,...instruments[seat.instrument]}
+   if(seat.action==='sub'&&charges.has(seat.strike)){
+     e.rusher=true
+     e.hp=30
+   }
    moveInstrument(g,e)
    g.enemies.push(e)
    return

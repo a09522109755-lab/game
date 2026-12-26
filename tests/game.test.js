@@ -59,7 +59,8 @@ test('input-only clear all phases and persist rewards exactly once',()=>{
  save.skills.attack=3;save.unlocked=2
  settle(g);settle(g)
  let d=load()
- assert.equal(d.coins,2*g.kills+Math.floor(g.graze/4)+60)
+ assert.equal(d.coins,g.coins)
+ assert.ok(d.coins>0&&d.coins<=228)
  assert.equal(d.best,g.score);assert.equal(d.clears,1)
  assert.equal(d.skills.attack,3);assert.equal(d.unlocked,2)
  console.log({frames:g.time,score:g.score,coins:d.coins,peak})

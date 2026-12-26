@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--hall', type=Path, help='verify lobby, old save, purchases and max stats')
 mode.add_argument('--campaign', type=Path, help='real-time two-stage damage-enabled input replay')
 mode.add_argument('--campaign-retry', type=Path, help='exercise the handoff, defeat and retries')
 mode.add_argument('--journey', type=Path, help='capture the entire stage and boss in real time, training only')
@@ -67,6 +68,13 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_
         starts.push([this.buffer.duration,...a]);window.src=this;return play.apply(this,a)
       }''')
     base=f'http://127.0.0.1:{server.server_port}'
+    if args.hall:
+        from hall_review import verify
+        verify(page,base,args.hall)
+        assert not errors,errors[:3]
+        browser.close()
+        server.shutdown()
+        raise SystemExit(0)
     if args.campaign or args.campaign_retry:
         from campaign_review import verify
         verify(root,page,base,args.campaign or args.campaign_retry,bool(args.campaign_retry))

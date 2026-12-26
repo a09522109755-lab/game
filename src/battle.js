@@ -1,3 +1,4 @@
+import {credit,purse} from './progression.js'
 import {drop,moveItems} from './power.js'
 import {defaultHero,prepareHero} from './character.js'
 import {shrine,intro} from './shrine.js'
@@ -23,6 +24,7 @@ export function distance(x,y,dx,dy){
 export class Battle{
  constructor(event=()=>{},stage=shrine,hero=defaultHero,{random=Math.random,hooks={},skills={},growth}={}){
    this.random=random;this.hooks=hooks;this.pending=null;this.visited=new Set()
+   this.purse=purse()
    this.stage=stage;this.hero=prepareHero(hero,skills,growth);this.event=event
    this.player={x:280,y:674,focus:false,inv:0,cd:0,dx:0,dy:0}
    this.bullets=new Pool(2048);this.shots=new Pool(this.hero.shotCapacity);this.sparks=new Pool(480)
@@ -48,7 +50,7 @@ export class Battle{
    }
    return !this.pending
  }
- get coins(){return Math.floor((this.kills*2+Math.floor(this.graze/4)+(this.won?60:0))*this.hero.coinRate)}
+ get coins(){return this.purse.coins}
  emit(e,a,speed,color,turn=0,delay=0){
    this.bullets.add(e.x,e.y,Math.cos(a)*speed,Math.sin(a)*speed,color,turn,delay)
  }
@@ -86,6 +88,7 @@ export class Battle{
    if(e.hp>0)return
    this.burst(e,1,e.kind===2?80:18)
    if(this.stage.next(this,e))return
+   credit(this,e)
    this.kills++;this.score+=e.kind===2?50000:1000;e.dead=true;this.event('pop')
    if(e.kind===2){this.clear();this.won=true;this.finish=155;this.event("victory")}
    else drop(this,e)
@@ -176,7 +179,10 @@ export class Battle{
      this.stage.move(this,e)
      if(this.effects.skill)this.hero.skill.affect?.(this,e,this.effects.skill)
      if(this.effects.ultimate)this.hero.ultimate.affect?.(this,e,this.effects.ultimate)
-     if(!p.inv&&!e.dead&&(e.kind!==2||e.age>=intro)&&Math.hypot(e.x-p.x,e.y-p.y)<e.r*.74+this.hero.radius)this.hit()
+     if(!p.inv&&!e.dead&&(e.kind!==2||e.age>=intro)&&Math.hypot(e.x-p.x,e.y-p.y)<e.r*.74+this.hero.radius){
+       if(e.dash)e.dead=true
+       this.hit()
+     }
    }
    this.tickEffect('skill')
    this.tickEffect('ultimate')

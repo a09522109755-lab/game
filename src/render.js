@@ -1,3 +1,4 @@
+import {drawRush} from './rush.js'
 import {banner} from './skill-banner.js'
 import {drawItems} from './power-view.js'
 import {cutin,victory} from './cutins.js'
@@ -85,6 +86,7 @@ export function render(c,g){
  }
  view.projectiles(c,g)
  let boss
+ drawRush(c,g)
  for(let e of g.enemies){
    if(e.role==='oni'){
      c.drawImage(aura,e.x-64,e.y-64,128,128)

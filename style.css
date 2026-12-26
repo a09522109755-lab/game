@@ -68,3 +68,72 @@ input{accent-color:#e94863;width:13rem}
 output{display:inline-block;width:4rem}
 #notice{position:absolute;bottom:0;background:#962442;z-index:5;padding:.5em}
 @media(max-aspect-ratio:5/4){body{background-position:63% center}#title{top:60%;left:32%;transform:translate(-50%,-50%) scale(1.38)}body:before{background:linear-gradient(40deg,#080c27ee,transparent 83%)}section{font-size:2rem;transform:scale(1.35)}#tools,footer{font-size:2rem;zoom:1.5}}
+
+/* One shared lobby for the shrine and the two-stage route. */
+body[data-scene=home]:before{background:linear-gradient(90deg,#080e25e8,#0d112b8c 39%,transparent 60%),linear-gradient(0deg,#04081dfc,transparent 36%)}
+#title{inset:50% auto auto 50%;width:100rem;height:56rem;transform:translate(-50%,-50%)}
+#brand{position:absolute;top:2.3rem;left:4rem;width:41rem;transform:scale(.68);transform-origin:50% 0}
+#hall{position:absolute;left:5rem;top:15rem;width:40rem;height:34.6rem;
+ background:linear-gradient(135deg,#141e3bf5,#15162df7 47%,#2d1428ed);
+ border:1px solid #b99a74;outline:1px solid #e0ba764f;outline-offset:.34rem;box-shadow:0 .8rem 3rem #03061fb0}
+#hall:before,#hall:after{content:'◆';position:absolute;left:-.55rem;top:-.9rem;color:var(--gold);font-size:1rem}
+#hall:after{left:auto;top:auto;right:-.55rem;bottom:-.8rem}
+#hall header{display:flex;align-items:center;justify-content:space-between;margin:0 1.6rem;height:5.1rem;border-bottom:1px solid #cfa27188}
+#hall header>b{font-size:1.78rem;letter-spacing:.29rem}
+#wallet,.cost{display:flex;align-items:center;justify-content:end;gap:.68rem;color:#ffdc90}
+#wallet span{font-size:1.08rem;color:#f5dabb}
+#wallet b{font:1.95rem Georgia}
+.coin{display:inline-block;width:1.36rem;height:1.36rem;position:relative;box-shadow:0 0 .5rem #ffa83e46,inset 0 0 0 .14rem #ac641e;border:.12rem solid #ffe6a0;background:linear-gradient(135deg,#fff5ad,#e18a29);border-radius:50%}
+.coin:after{content:'';position:absolute;inset:30%;background:#603122;border:.06rem solid #fff0a7}
+#feedback{position:absolute;bottom:0;left:0;display:block;width:100%;font-size:1.08rem;line-height:4rem;color:#ebccb6;letter-spacing:.06rem}
+#feedback[data-result=ok]{color:#9ff4cf}
+#feedback[data-result=poor],#feedback[data-result=storage]{color:#ff91a5}
+#home{display:contents}
+#home button{position:absolute;text-indent:0}
+#home .abilityRow{left:6.25rem;width:37.5rem;height:6.35rem;display:grid;grid-template-columns:5rem 15.4rem 8.5rem 1fr;align-items:center;text-align:left;border-bottom:1px solid #e6c0873d;letter-spacing:.1rem}
+#home .abilityRow:nth-child(3){top:20.1rem;--tint:#ff94ae}
+#home .abilityRow:nth-child(4){top:26.45rem;--tint:#81e4f9}
+#home .abilityRow:nth-child(5){top:32.8rem;--tint:#d9afff}
+#home .abilityRow:nth-child(6){top:39.15rem;--tint:#9debc3}
+#home button:not(.depart) :is(.flower,.tip){display:none}
+#home .abilityRow:before{background:linear-gradient(90deg,#ae284055,#982238b0,#ae284033);border-left:.21rem solid var(--tint)}
+.abilityRow .sigil{width:3.55rem;height:3.55rem;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;color:var(--tint);margin:auto;box-shadow:inset 0 0 1.5rem #ffffff0e}
+.sigil svg{width:2.3rem;height:2.3rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.abilityRow .ability{font-size:1.49rem;padding-left:.7rem}
+.abilityRow small{display:block;font-weight:400;font-size:1.13rem;color:#e4dedc;margin-top:.38rem;letter-spacing:.05rem}
+.abilityRow em{color:var(--tint);font-style:normal;margin:0 .32rem}
+.rank{font:1.15rem Georgia;color:#fae7c9;letter-spacing:.04rem}
+.rank small{display:flex;gap:.55rem;padding:.24rem}
+.rank i{width:.72rem;height:.72rem;border:1px solid #d2bc9f88;transform:rotate(45deg)}
+.rank .lit{background:var(--tint);box-shadow:0 0 .55rem var(--tint)}
+.cost{font:1.37rem Georgia;padding-right:1.1rem}
+[data-state=locked] .cost{color:#d8bfa9}
+[data-state=ready] .cost:before{content:'＋';color:#fff0b5}
+[data-state=max] .cost{color:var(--tint);font:1.12rem var(--serif)}
+#home .heroPick{top:34.4rem;right:10rem;width:26rem;height:6.4rem;font-size:2.38rem;letter-spacing:.34rem;text-shadow:0 .2rem .4rem #09071b,0 0 1rem #010015}
+.heroPick small{display:block;font-size:1.06rem;letter-spacing:.45rem;color:#ffd89d;margin-bottom:.3rem}
+#home .depart{top:41.8rem;right:8rem;width:30rem;height:5.7rem;font-size:2.18rem;letter-spacing:.75rem}
+.depart:before{opacity:.72}
+#home .depart.active:before{filter:drop-shadow(0 0 .7rem #f725525e)}
+#home .subnav{top:48.35rem;width:13rem;height:3.2rem;font-size:1.25rem;letter-spacing:.15rem}
+.help{right:23rem}
+.settings{right:10rem}
+#home button:focus-visible{outline:1px solid var(--gold)}
+#earn{display:flex;justify-content:space-between;align-items:center;font-size:.91em}
+#earn b{font:1.25em Georgia;color:#ffdc90}
+#stats .icons{letter-spacing:0;font-size:1.24em}
+#stats div{margin-top:.64em}
+#play aside{padding-top:2.5em}
+.bamboo #play aside{padding-top:1.45em}
+#notice{font-size:1.2rem}
+@media(max-aspect-ratio:3/2){
+ #title{top:52%}
+ #hall{transform:scale(1.09);transform-origin:center}
+ #home .abilityRow{transform:scale(1.09)}
+ #home .abilityRow:nth-child(3){top:19.3rem}
+ #home .abilityRow:nth-child(4){top:26.2rem}
+ #home .abilityRow:nth-child(5){top:33.1rem}
+ #home .abilityRow:nth-child(6){top:40rem}
+ #brand{top:.2rem}
+}
+@media(max-aspect-ratio:5/4){footer{zoom:1.18;font-size:1.25rem}#tools{zoom:1.18}}

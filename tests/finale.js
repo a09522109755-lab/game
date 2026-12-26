@@ -40,6 +40,16 @@ export function observe(g,last){
    if(prior&&b.age===prior.age+6)
      dots.push({x,y,vx:(x-prior.x)/6,vy:(y-prior.y)/6,radius:b.radius})
  }
+ // Track the visible charging actor just like a large moving projectile.
+ // No access to locked coordinates, launch tick or future approach speed.
+ for(const e of g.enemies){
+   if(!e.dash||e.x<0||e.x>560||e.y<47||e.y>800)continue
+   const prior=last?.seen.get(e)
+   const x=Math.round(e.x),y=Math.round(e.y)
+   seen.set(e,{x,y,age:e.age})
+   if(prior&&e.age===prior.age+6)
+     dots.push({x,y,vx:(x-prior.x)/6,vy:(y-prior.y)/6,radius:e.r*.74})
+ }
  const gate=g.clock>=g.laneAt&&g.clock-g.laneAt<1.62?corridor(g,g.lane):null
  return {dots,seen,gate}
 }

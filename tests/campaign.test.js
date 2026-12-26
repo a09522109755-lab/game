@@ -97,7 +97,10 @@ test('實際神社通關後只入帳一次，失敗重試不重付，連戰通�
  assert.equal(disk.campaignClears,1)
  assert.equal(disk.clears,1)
  assert.equal(disk.best,entry.score)
- assert.equal(disk.coins,entry.coins)
+ assert.ok(failure.coins>0)
+ assert.ok(win.coins>0)
+ assert.equal(disk.coins,entry.coins+failure.coins+win.coins)
+ assert.equal(win.purse.claimed.size,new Set([...failure.purse.pending,...win.purse.pending]).size)
  delete globalThis.localStorage
 })
 

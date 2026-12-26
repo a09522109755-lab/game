@@ -9,7 +9,7 @@ window.entries=[]
 window.phases=[]
 window.sample=g=>({
  track:g.track||'shrine',power:g.power,level:g.level,life:g.life,x:g.bombs,
- score:g.score,graze:g.graze,kills:g.kills,skill:g.hero.ultimate.name||'炸彈',
+ coins:g.coins,score:g.score,graze:g.graze,kills:g.kills,skill:g.hero.ultimate.name||'炸彈',
  time:g.time,bullets:g.bullets.n,cast:!!g.effects.ultimate,part:g.part,breaks:g.breaks
 })
 Battle.prototype.step=function(input){

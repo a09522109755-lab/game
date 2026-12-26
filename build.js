@@ -18,7 +18,7 @@ let css=file('style.css').replace('INK',data('font/woff',fs.readFileSync('assets
 let html=file('index.html')
 if(campaign){
  css+=file('campaign/style.css').replace('GROVE',data('image/webp',fs.readFileSync('sync/bamboo.webp')))
- html=html.replace('月影千花 ｜ 黃昏神社','月影千花 ｜ 神社與竹林').replace('體驗版　ver. 0.3.1','黃昏神社　◆　迷霧竹林').replace('<!--CAMPAIGN-->',file('campaign/panel.html'))
+ html=html.replace('月影千花 ｜ 黃昏神社','月影千花 ｜ 神社與竹林').replace('黃昏神社　◆　永久強化','黃昏神社　◆　迷霧竹林').replace('<!--CAMPAIGN-->',file('campaign/panel.html'))
 }
 fs.writeFileSync(output,html.replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>js.replace(/<\/script/gi,'<\\/script')))
 fs.appendFileSync(output,'<!--'+file('assets/OFL.txt')+file('assets/Phaser-LICENSE.md')+'-->')

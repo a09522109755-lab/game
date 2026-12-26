@@ -105,18 +105,18 @@ test('one set of permanent levels can modify independent character snapshots',()
  const skills={lives:2,attack:1,speed:1,coins:3,graze:2,bombs:1,magnet:5}
  const growth={
    lives:(h,n)=>h.lives+=n,attack:(h,n)=>h.damage+=n,
-   speed:(h,n)=>h.shotInterval-=n,coins:(h,n)=>h.coinRate+=n,
+   speed:(h,n)=>h.shotInterval-=n,
    graze:(h,n)=>h.grazePoints+=n,bombs:(h,n)=>h.bombs+=n,magnet:(h,n)=>h.magnet+=n
  }
  const alt=fixture({lives:3,damage:4})
  const a=new Battle(undefined,undefined,mio,{skills,growth})
  const b=new Battle(undefined,undefined,alt,{skills,growth})
  assert.deepEqual([a.life,b.life,a.hero.damage,b.hero.damage],[7,5,2,5])
- a.kills=1;assert.equal(a.coins,8)
+ a.kills=1;assert.equal(a.coins,0)
  assert.equal(b.hero.shotInterval,4);assert.equal(b.hero.grazePoints,202)
  assert.equal(b.bombs,4);assert.equal(b.hero.magnet,135)
  skills.lives=0
  assert.equal(a.life,7);assert.equal(alt.damage,4)
  const normal=new Battle(undefined,undefined,mio,{skills})
- assert.equal(normal.hero.damage,1);assert.equal(normal.bombs,3)
+ assert.equal(normal.hero.damage,1);assert.equal(normal.bombs,4);assert.equal(normal.hero.magnet,195)
 })

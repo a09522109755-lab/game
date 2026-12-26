@@ -1,3 +1,4 @@
+import {lobby} from './lobby.js'
 import Phaser from 'phaser'
 import {Battle,W,H} from './battle.js'
 import {selectedHero} from './character.js'
@@ -46,11 +47,11 @@ function dialog(id,sub,name,body,actions){
 const rows=list=>list.map(([a,b])=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>').join('')
 function home(){
  stopGrove();music();run=null;mode('home')
- options('home',[[series?'兩關連戰':'開始遊戲',start],['操作說明',help],['遊戲設定',settings]])
+ lobby({series,options,select,dialog,home,start,help,settings})
 }
 function help(){
  const hero=selectedHero(save)
- dialog('help','HOW TO PLAY','操作說明',rows([['移動','W A S D　／　方向鍵'],[hero.modes[0],'進入戰鬥即開火'],['低速・'+hero.modes[1],'按住 Shift'],['炸彈・清除敵彈','X'],['暫停遊戲','Esc']])+'<p>'+hero.powerHint+'<br>按住 Shift 顯示判定點，每顆擦彈可得 '+hero.grazePoints+' 分。<br>'+(series?'火力原值帶入竹林，入場至少 3 命、2 次 X。<br>第二關按 X 展開千櫻結界，攔截用盡請立即閃避。':'跟隨下方箭頭瞄準狐嫁，擊破四式即可通關。')+'</p>',[['返回標題',home]])
+ dialog('help','HOW TO PLAY','操作說明',rows([['移動','W A S D　／　方向鍵'],[hero.modes[0],'進入戰鬥即開火'],['低速・'+hero.modes[1],'按住 Shift'],['炸彈・清除敵彈','X'],['暫停遊戲','Esc']])+'<p>'+hero.powerHint+'<br>衝鋒前會亮起橙色軌道，橫向離開即可。<br>擊殺普通、樂器、衝鋒、精英小怪分得 3、5、8、15 金幣。<br>戰敗可保留金幣，中途放棄則不結算本關。<br>'+(series?'火力原值帶入竹林，入場至少 3 命、2 次 X。<br>第二關按 X 展開千櫻結界，攔截用盡請立即閃避。':'跟隨下方箭頭瞄準狐嫁，擊破四式即可通關。')+'</p>',[['返回大廳',home]])
 }
 function updateSound(){
  $('waves').setAttribute('d',save.muted?'M16 10l5 5m0-5l-5 5':'M16 9q3 3 0 6m3-9q6 6 0 12')
@@ -121,13 +122,13 @@ function resume(){
 }
 function pause(){
  if(state==='crossing'){
-   dialog('hold','PAUSE','暫停過場','',[['繼續',interlude],['返回標題',home]])
+   dialog('hold','PAUSE','暫停過場','',[['繼續',interlude],['返回大廳',home]])
    return
  }
  if(grove)grove.pause()
  else if(series||run.reveal)holdCue(true)
  dialog('pause','PAUSE','暫停遊戲','',[['繼續遊戲',resume],
-   grove?['重試第二關',enter]:['重新挑戰',start],['遊戲設定',settings],['返回標題',home]])
+   grove?['重試第二關',enter]:['重新挑戰',start],['遊戲設定',settings],['返回大廳',home]])
 }
 $('pause').onclick=pause
 const points=n=>String(n).padStart(9,'0')
@@ -139,9 +140,10 @@ function stats(){
    grove.hud()
    $('skip').hidden=!run.arrival
  }
- let g=run,key=[g.score,g.life,g.bombs,g.graze,g.power,g.player.focus,save.best].join()
+ let g=run,key=[g.score,g.life,g.bombs,g.graze,g.power,g.player.focus,g.coins,save.best].join()
  if(key===prev)return
  prev=key
+ $('loot').textContent=g.coins
  const {thresholds,maximum}=g.hero
  $('level').textContent='Lv. '+g.level
  $('value').textContent=g.power===maximum?g.power+'  MAX':g.power+' / '+thresholds[g.level]
@@ -167,7 +169,7 @@ function interlude(){
    ticket.then(data=>{if(ticket===loading)buffers=data}).catch(()=>{
      if(ticket!==loading)return
      loading=null
-     dialog('audioError','STAGE 02','竹林音訊載入失敗','',[['重新載入',interlude],['返回標題',home]])
+     dialog('audioError','STAGE 02','竹林音訊載入失敗','',[['重新載入',interlude],['返回大廳',home]])
    })
  }
 }
@@ -193,10 +195,11 @@ function finalResult(){
    ['連戰總分',points(run.score)],['連戰最高',points(best())],
    ['擊破　／　擦彈',(entry.kills+run.kills)+'　／　'+run.graze],
    ['生命　／　必殺技',run.life+'　／　'+run.bombs],
-   ['最終火力','Lv. '+run.level+'　P '+run.power]])
- const report=run.won?'終式擊破　・　破防 '+run.breaks+' 次':'止於 '+run.song.parts[run.part][1]+'　・　重試將回到竹林入口'
+   ['最終火力','Lv. '+run.level+'　P '+run.power],
+   ['竹林金幣','＋'+run.coins+'　持有 '+save.coins]])
+ const report=run.won?'終式擊破　・　破防 '+run.breaks+' 次':'止於 '+run.song.parts[run.part][1]+'　・　重試不重發已領金幣'
  dialog('end',run.won?'ALL CLEAR':'GAME OVER',run.won?'兩關通關':'挑戰失敗',
-   result+'<p>'+report+'</p>',[run.won?['再次連戰',start]:['重試第二關',enter],['返回標題',home]])
+   result+'<p>'+report+'</p>',[run.won?['再次連戰',start]:['重試第二關',enter],['返回大廳',home]])
 }
 function results(){
  if(grove)return finalResult()
@@ -211,7 +214,7 @@ function results(){
  if(series)save.campaignBest=Math.max(best(),g.score)
  $('notice').hidden=settle(g)
  if(!g.won)sfx('hit')
- dialog('end',g.won?'STAGE CLEAR':'GAME OVER',g.won?'神社異變平息':'挑戰失敗',rows([['本局分數',points(g.score)],['最高分數',points(best())],['擊破敵人',g.kills],['擦彈次數',g.graze],['獲得金幣','+'+g.coins+'　共 '+save.coins]]),[['重新挑戰',start],['返回標題',home]])
+ dialog('end',g.won?'STAGE CLEAR':'GAME OVER',g.won?'神社異變平息':'挑戰失敗',rows([['本局分數',points(g.score)],['最高分數',points(best())],['擊破敵人',g.kills],['擦彈次數',g.graze],['獲得金幣','+'+g.coins+'　共 '+save.coins]]),[['重新挑戰',start],['返回大廳',home]])
 }
 const keys=['KeyW','KeyA','KeyS','KeyD','KeyX','KeyZ','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape','Enter','Space']
 window.addEventListener('keydown',e=>{
@@ -226,6 +229,8 @@ window.addEventListener('keydown',e=>{
    held.add(k)
    if(k==='Escape')pause()
    if(k==='KeyX'){run.bomb();stats()}
+ }else if(state==='home'&&['ArrowRight','ArrowLeft','KeyA','KeyD'].includes(k)){
+   select(cursor<2?2:0);sfx('ui')
  }else if(k==='Escape'){
    if(state==='hold')interlude()
    else if(state==='crossing')pause()

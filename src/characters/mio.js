@@ -32,7 +32,7 @@ const ultimate={
 export const mio={
  id:'mio',name:'花守 澪',assets:'mio',starter:true,
  fast:5.2,slow:2.05,radius:2.5,graze:20,hitInvincibility:150,
- lives:5,bombs:3,magnet:130,grazePoints:200,coinRate:1,
+ lives:5,bombs:3,magnet:130,grazePoints:200,
  shotInterval:5,shotRadius:5,damage:1,shotCapacity:192,
  thresholds:powerCurves.mio,
  modes:['自動散射','集中射擊'],

@@ -1,3 +1,4 @@
+import {drawRush} from '../src/rush.js'
 import {drawItems} from '../src/power-view.js'
 import {sheets} from './instrument-assets.js'
 import {loadSheets} from './instrument-art.js'
@@ -160,6 +161,7 @@ export function draw(c,g){
  if(!g.defeated)telegraph(c,g,circle)
  view.projectiles(c,g)
  drawItems(c,g)
+ drawRush(c,g)
  drawNotes(c,g,true)
  for(const e of g.enemies){
    if(e.kind===2){bossSprite(c,g,e);continue}

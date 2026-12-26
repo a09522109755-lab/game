@@ -97,7 +97,7 @@ def verify(root, page, base, folder, retry):
     assert len(data['entries'])==3 and data['entries'][2]['score']>=first['score']
     assert page.evaluate('runFrame.won && !runFrame.training && runFrame.defeated')
     assert page.evaluate("field===document.querySelector('#field canvas')")
-    assert profile()['campaignClears']==1 and profile()['coins']==saved['coins']
+    assert profile()['campaignClears']==1 and profile()['coins']==saved['coins']+data['result']['coins'] > saved['coins']
     assert profile()['campaignBest']==data['result']['score']
     road,arrival,boss,tail=data['sources'][-4:]
     assert all(s['ended']<road['time'] for s in data['sources'][:-4])
@@ -109,10 +109,11 @@ def verify(root, page, base, folder, retry):
 
 def retry_check(page,wait,snap,profile,entry,saved):
     """Use real X and pause, then stop dodging so normal bullets cause failure."""
+    bank=saved['coins']
     def match(n):
         wait(f"entries.length==={n} && runFrame.track==='stage'")
         assert page.evaluate("entries.at(-1)")==entry
-        assert profile()['coins']==saved['coins'] and profile()['clears']==1
+        assert profile()['coins']==bank and profile()['clears']==1
         assert not profile().get('campaignClears')
     page.keyboard.press('x')
     wait("!!runFrame.effects.ultimate")
@@ -149,6 +150,8 @@ def retry_check(page,wait,snap,profile,entry,saved):
     assert page.evaluate("!runFrame.won && !runFrame.life && !runFrame.training")
     snap('loss')
     lost=page.evaluate('sample(runFrame)')
+    assert lost['coins']>0
+    bank+=lost['coins']
     attempts=page.evaluate('entries.length')
     page.locator('#choices button').first.click()
     match(attempts+1)
@@ -160,5 +163,5 @@ def retry_check(page,wait,snap,profile,entry,saved):
     page.context.set_offline(False)
     page.goto(page.url.replace('test-replay.html','campaign.html'))
     page.wait_for_selector('#home button')
-    assert profile()['coins']==saved['coins'] and profile()['campaignBest']==lost['score']
+    assert profile()['coins']==bank and profile()['campaignBest']==lost['score']
     print('retry OK',entry,lost,flush=True)

@@ -1,3 +1,4 @@
+import {advanceRush,windUp} from './rush.js'
 import {beginRelease,advanceRelease,brideName,trueName} from './ritual.js'
 import {fan,ring,spells} from './patterns.js'
 import {health} from './balance.js'
@@ -12,8 +13,9 @@ export const forms=[
 ]
 function spawn(g,kind,side,index){
  const [role,image,width,r]=forms[kind]
- const hp=kind===2?spells[0].hp:health[role]
- g.enemies.push({kind,role,image,width,r,side,index,hp,max:hp,age:0,x:280,y:-52,flash:0,phase:0})
+ const rusher=role==='parasol'&&index===1
+ const hp=kind===2?spells[0].hp:rusher?health.rushParasol:health[role]
+ g.enemies.push({kind,role,image,width,r,side,index,rusher,hp,max:hp,age:0,x:280,y:-52,flash:0,phase:0})
 }
 // Frame, type, count, spacing, entry side. Zero alternates mirrored pairs.
 export const waves=[
@@ -46,6 +48,7 @@ export const shrine={
  },
  move(g,e){
    let t=e.age++,s=e.side
+   if(e.dash)return advanceRush(e)
    switch(e.role){
    case 'lamp':
      e.x=280+s*(-215+t*1.48)
@@ -59,6 +62,7 @@ export const shrine={
      e.x=280+s*(188-128*Math.sin(t*.012))
      e.y=-30+Math.min(110,t)*1.68+Math.max(0,t-178)*2.2+e.index*19
      if(t===72||t===165)fan(g,e,3,2.5)
+     if(t===171)windUp(g,e)
      if(t>283)e.dead=true
      break
    case 'crane':

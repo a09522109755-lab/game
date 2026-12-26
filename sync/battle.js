@@ -1,3 +1,4 @@
+import {credit} from '../src/progression.js'
 import {moveInstrument} from './instruments.js'
 import {bearing} from './gates.js'
 import {Battle,distance} from '../src/battle.js'
@@ -24,6 +25,7 @@ export class SyncBattle extends Battle{
    this.difficulty=profile(preset)
    this.chart=eventsFor(track,this.difficulty)
    this.campaign=!!carry?.campaign
+   if(carry?.purse)this.purse=carry.purse
    if(track==='stage')this.harvest={dropped:0,picked:0,value:relay.overflowScore,bonus:0}
    this.track=track;this.song=songs[track]
    this.training=training;this.offset=offset
@@ -154,6 +156,7 @@ export class SyncBattle extends Battle{
      }
      e.hp-=n;e.flash=3;this.score+=n*10
      if(e.hp<=0){
+       credit(this,e)
        e.dead=true;this.score+=600;this.kills++;this.burst(e,e.spark,20);this.event('pop')
      }
      return
