@@ -9,7 +9,11 @@ export const instruments={
 const clamp=x=>Math.min(1,Math.max(0,x))
 // Come in from the flanks, then pass across the player's line of fire.
 function wingOffset(seat,approach){
- return seat.wing?175*approach*Math.min(1,approach/.16):100*approach**2
+ if(!seat.wing)return 100*approach**2
+ // Position may be two simulation ticks old when the cue is dispatched.
+ // Match slope at the join and stop at the instrument's emission point.
+ const u=Math.min(1,approach/.60)
+ return 175*approach*u*(2-u)
 }
 export function moveInstrument(g,e){
  const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike

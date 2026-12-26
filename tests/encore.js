@@ -25,7 +25,15 @@ function drive(g,lag,mode='focus',use=true){
            b.x+=lag*b.vx;b.y+=lag*b.vy
            if(Math.hypot(b.x-g.player.x,b.y-g.player.y)<55)close++
          }
-         input=choose({player:g.player,enemies:[],bullets:{n:dots.length,items:dots}},true,target)
+         const motion=choose({player:g.player,enemies:[],bullets:{n:dots.length,items:dots}},true,target)
+         // Some routes miss one in every five steering updates; others
+         // only move horizontally in response to nearby visible threats.
+         if(mode==='lateral'){
+           const p=g.player
+           const left=dots.filter(b=>b.x<p.x&&Math.hypot(b.x-p.x,b.y-p.y)<55).length
+           const dir=close?(left*2>=close?1:-1):Math.sign(target-p.x)
+           input={shift:true,left:dir<0,right:dir>0}
+         }else if(mode!=='hesitate'||f%30!==0)input=motion
          if(use&&close>=3&&!g.player.inv&&g.bomb())cast.push(round(f/60))
        }
      }else if(!g.track)input=route(g,mode)
@@ -46,15 +54,16 @@ function drive(g,lag,mode='focus',use=true){
  const metrics={initial,end:stats(g),hit,cast,peak,won:!!g.won}
  if(g.track==='stage'){
    let ages=0,played=0,late=0
+   const ensemble={}
    for(const e of actors){
      ages+=e.age
      if(!e.played)continue
      played++
      const key=e.seat.instrument
      voices[key]=(voices[key]||0)+1
-     if(e.seat.strike>=47.585)late++
+     if(e.seat.strike>=47.585){late++;ensemble[key]=(ensemble[key]||0)+1}
    }
-   Object.assign(metrics,{actors:actors.size,sec:round(ages/actors.size/60),played,late,voices,latePeak,kills:g.kills,items:g.harvest})
+   Object.assign(metrics,{actors:actors.size,sec:round(ages/actors.size/60),played,late,voices,ensemble,latePeak,kills:g.kills,items:g.harvest})
  }
  if(g.boss)Object.assign(metrics,{breaks:g.breaks,seconds:round(g.outro?.at??g.clock)})
  return metrics
@@ -63,13 +72,24 @@ for(const mode of ['focus','wide','follow']){
  const row={mode,road:drive(new SyncBattle('stage',0,{power:315}),0,mode)}
  console.log(JSON.stringify(row))
 }
-for(const [seed,lag,mode,use] of [[1,0,'focus'],[5,0,'wide'],[1,12],[2,12],[3,18],[4,18],[6,24],[1,12,undefined,false]]){
+for(const [seed,lag,mode,use] of [[1,0,'focus'],[5,0,'wide'],[1,12],[2,12],[3,18],[4,18],[6,24],[1,12,undefined,false],[7,12,'hesitate'],[8,18,'hesitate'],[9,12,'lateral']]){
  const g=new Battle(undefined,undefined,undefined,{random:seeded(seed)})
  const row={seed,lag,mode,use,shrine:drive(g,lag,mode,use)}
  if(g.won){
    const road=enterGrove(checkpoint(g))
-   row.road=drive(road,lag,'focus',use)
-   if(road.arrival)row.boss=drive(new SyncBattle('boss',0,{carry:road.arrival.carry}),lag,'focus',use)
+   const strategy=lag?mode:'focus'
+   row.road=drive(road,lag,strategy,use)
+   if(road.arrival)row.boss=drive(new SyncBattle('boss',0,{carry:road.arrival.carry}),lag,strategy,use)
  }
  console.log(JSON.stringify(row))
+}
+
+// Matched low-resource checkpoints. Carry real road results through arrival.
+for(const [power,life,bombs] of [[20,1,0],[85,2,1],[180,2,0],[250,1,0],[315,3,1],[315,5,3]]){
+ for(const lag of [12,18]){
+   const road=enterGrove({id:'mio',power,life,bombs,score:0,graze:0})
+   const row={from:[power,life,bombs],lag,road:drive(road,lag)}
+   if(road.arrival)row.boss=drive(new SyncBattle('boss',0,{carry:road.arrival.carry}),lag)
+   console.log(JSON.stringify(row))
+ }
 }
