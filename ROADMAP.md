@@ -9,12 +9,15 @@
 | [6a0316f](https://github.com/a09522109755-lab/game/commit/6a0316f) 至 [3da6ff4](https://github.com/a09522109755-lab/game/commit/3da6ff4) | 3.4 戰鬥小圖與短版試打，3.3E+1 回到原編排、調整資源。舊預設供比較 |
 | [5df6bf9](https://github.com/a09522109755-lab/game/commit/5df6bf9) | 現行迷霧竹林 3.3E+2。雙層演奏、23 個特殊拍、返奏與五姿態。[版本證據](docs/3.3E-plus2/README.md) |
 | [1dffa28](https://github.com/a09522109755-lab/game/commit/1dffa28) | [兩關連戰](docs/campaign/README.md)，神社過關後原值進竹林，失敗可從竹林入口重試 |
+| [79d822e](https://github.com/a09522109755-lab/game/commit/79d822e) | [連戰精修](docs/encore/README.md)，原值 Power、跨關補給、共用切入、實體 P、合奏與霧散。低資源存活和合奏長幀待實機驗收 |
 
 三個 HTML 可獨立離線遊玩。npm 套件版本沿用第一關編號。品質工具更新不另升遊戲版本。啟動與素材清單見 [README](README.md)。
 
 ## 目前的效能風險
 
-[最新同版本取樣](docs/quality/README.md)兩次均在第一關狐嫁登場時觀察到長幀。建議先做一次有界的效能定位，分開量測登場切入、切入後與終式，同機檢查渲染與環境負載，維持數值和素材不變。
+[連戰精修取樣](docs/encore/README.md)中，竹林滿級合奏散射首次 53.94 FPS、複測 58.80 FPS。長幀及最慢輸入仍須在實機驗收，單次平均值無法排除卡頓。
+
+[先前同版本取樣](docs/quality/README.md)兩次均在第一關狐嫁登場時觀察到長幀。建議先做一次有界的效能定位，分開量測登場切入、切入後與終式，同機檢查渲染與環境負載，維持數值和素材不變。
 
 ## 建議順序
 

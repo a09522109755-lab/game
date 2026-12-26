@@ -17,7 +17,7 @@
 
 1. 神社完成勝利演出與結束事件後，[clearShrine](campaign/run.js) 建立只含純量的凍結快照，沿用 `settle` 入帳一次並解鎖第二關。保留角色 ID、Power、剩餘生命、X、分數、擦彈。擊破與金幣只作報表用。普通失敗仍走神社結算。
 2. `crossing` 繪製交接摘要，約 5.2 秒自動出發，手動確認至少留 450 毫秒讓舊曲淡出。等待素材就緒，Esc 或失焦凍結倒數。回標題會使舊的載入請求失效。準備失敗可重載，無須重結算。
-3. [enterGrove](campaign/run.js) 依角色 ID 從竹林角色定義建立新局，使用同一技能等級。X 次數保持原值，替換成千櫻結界。等級由 Power 重算，傷害餘額從零起算。新建玩家位置、浮游砲、物件池、敵人與事件游標。不同於竹林內部的 [arrival.carry](sync/arrival.js)，不帶入第一關的技能函式、保護幀或上一關暫態。
+3. [enterGrove](campaign/run.js) 依角色 ID 從竹林角色定義建立新局，使用同一技能等級。provisions 從同一快照套用 relay 保底，生命與 X 取原值與下限的較大值。重試不疊加。技能替換成千櫻結界。等級由 Power 重算，傷害餘額從零起算。新建玩家位置、浮游砲、物件池、敵人與事件游標。不同於竹林內部的 [arrival.carry](sync/arrival.js)，不帶入第一關的技能函式、保護幀或上一關暫態。
 4. [Grove](campaign/grove.js) 使用 [共用解碼與播放](sync/playback.js) 以及既有 Transport。道中結束的 `over` 同時有 `arrival`，不可當作最終勝利。Boss 放完尾聲才結算。暫停會停音訊及模擬。重試銷毀舊播放來源、輸出與技能，以原快照重開竹林。離開後僅保留可重用的解碼快取。
 5. 第二關失敗或兩關通關時只寫連戰最高分 `campaignBest`，通關另增 `campaignClears`。不重計神社獎勵，竹林沒有獨立金幣規則。共用 `tsukikage.v1`，無舊欄位時向下相容。校正初值可取同源竹林偏好，連戰另存 `campaignOffset`。關卡快照不寫入存檔。
 
@@ -135,15 +135,21 @@ const run = new Battle(onBattleEvent, shrine, selectedHero(save), {hooks, skills
 - `sync/main.js` 只使用一個 Transport。道中曲解碼後預載 Boss 曲。道中播放至尾端才呼叫 `SyncBattle.complete()`，結束該場模擬並建立 `arrival`。此時尚未結算剩餘資源。殘彈轉為只讀的光點座標，停止射擊、碰撞、敵人更新與 X 消耗。
 - `sync/arrival-sound.js` 產生 6.4 秒立體聲撥弦緩衝，使用音效音量。登場與 `sync/arrival-view.js` 都以這段音源的位置計時。暫停保留位置，略過與自然結束共用 `leaveArrival`，先停止舊音源再由零秒播放 Boss 曲。保留播放時鐘與譜面原點，過場時長不加入 Boss 拍點。
 - `sync/arrival.js` 的 `entrance.name` 留空，只顯示類型。未來可傳入 `hooks.beforeBoss(run, next, scene)`，沿用 Battle.cue 暫留最後一幀，呼叫 next 才接曲。leaving 與啟動序號防止二次接曲或舊的解碼結果復活。
-- 交接快照包含角色定義、位置、集中狀態、浮游砲位置、生命、必殺次數、Power、未滿 24 點的傷害、分數、擊破與擦彈。等級按角色曲線重新計算。進場保護 60 幀，清除持續技能、殘彈及舊受擊計時。連戰進入 Boss 後按重新挑戰會重用交接快照。單獨練習與跳段使用面板初值。
+- 交接快照包含兩關連戰標記 campaign、角色定義、位置、集中狀態、浮游砲位置、生命、必殺次數、Power、未滿 24 點的傷害、分數、擊破與擦彈。等級按角色曲線重新計算。進場保護 60 幀，清除持續技能、殘彈及舊受擊計時。連戰進入 Boss 後按重新挑戰會重用交接快照。單獨練習與跳段使用面板初值。
 - `sync/boss-art.js` 將待機圖與四格演奏圖集分別註冊到 130 × 130 畫布，讀取每格琴橋、指板遮擋及撥子位置。drawPose 僅繪製登場、終式切入和謝幕大圖，本機預覽也只替換大圖。
 - `sync/boss-motion.js` 的 motion 從 g.clock、撥弦、重鼓、低頻、Drop、破防時間戳及擊破後的 outro.elapsed 取樣，暫停或跳段沿用現有音訊時鐘。戰鬥沿用中心座標與半徑 38 的射擊命中圈，人物接觸判定沿用 Battle。檔案預覽解碼完成後立即釋放 Object URL。
+
+### 道中掉落與收束
+
+竹林編隊和演奏時刻留在 `sync/grove-score.js`，移動由 `sync/instruments.js` 控制。只有竹林道中建立 harvest。SyncBattle.hurt 以實際扣血計入傷害餘額，發 P 後扣除已兌換部分。共用道具池、`src/power.js` 及 `src/power-view.js` 負責吸附、拾取與顯示。Boss 接收餘額，保持原有直接成長。relay 參數在 `sync/difficulty.js`，只有跨關標記能觸發破防補命。
+
+道中 resolve 事件先把敵人與彈心移交 mist 視覺層，再跑碰撞。道具開始追蹤，玩家可以移動，停止追加射擊。淡出不走擊殺、傷害或結算函式。原音軌播完才進紅傘過場。
 
 ### 角色必殺技
 
 `sync/ultimate.js` 以 syncMio 延伸花守澪，保留第一關原定義。共用 Battle.activate 負責鎖定、消耗、技能事件，Battle.tickEffect 每個模擬步呼叫角色的 tick。啟動只清彈一次。短暫防護由 guard 檢查，不覆蓋玩家的受擊無敵。結界在碰撞前從敵彈池攔截，轉存至本次施放的花瓣池。花瓣選擇最近存活目標，命中沿用 SyncBattle.hurt、破防及 Power 累計。
 
-切入圖、演出與效果由 `sync/ultimate-view.js` 依角色設定選取，避開自機所在的半場，敵彈最後繪製。音效由角色的 sound 陣列定義。技能自然結束或死亡、離場、再挑戰、換段練習、交接及最終擊破時執行 end，清掉未命中的花瓣。暫停不推進模擬。一般音樂分段切換不取消結界。
+兩關共用 `src/skill-banner.js` 的立繪與斜切動畫，由 `src/render.js` 和 `sync/ultimate-view.js` 分別呼叫，避開自機所在的半場，敵彈最後繪製。音效由角色的 sound 陣列定義。技能自然結束或死亡、離場、再挑戰、換段練習、交接及最終擊破時執行 end，清掉未命中的花瓣。暫停不推進模擬。一般音樂分段切換不取消結界。
 
 ### 難度與譜面
 
