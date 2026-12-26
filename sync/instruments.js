@@ -16,8 +16,8 @@ function wingOffset(seat,approach){
  const u=Math.min(1,approach/.60)
  return 175*approach*u*(2-u)
 }
-// Three bass replies finish before the next rest and the final ensemble.
-const charges=new Set([17.33,37.99,43.585])
+// Two bass replies finish before the next rest and the final ensemble.
+const charges=new Set([20.615,43.585])
 export function moveInstrument(g,e){
  if(e.dash)return advanceRush(e)
  const {x,y,side,strike,lead,instrument,action,row}=e.seat,t=g.clock-strike

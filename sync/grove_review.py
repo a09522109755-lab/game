@@ -28,15 +28,22 @@ def capture(page, folder, errors, screenshots=True):
         if screenshots:
             page.screenshot(path=folder/(name+'.png'))
 
-    # Same stationary, three-cast input in both builds. Exclude screen capture gaps.
+    # Keep the three casts. Sidestep the second visible rush and return after it passes.
     for t, action in [(1.58,'flute'), (4.82,'answer'), (8.65,'bells'), (11.50,'lift'),
                       (11.75,'strike'), (12.20,'ring'), (13.62,'aim'), (14,'x'),
                       (15,'F2'), (21,'F2'), (21.7,'x'), (23.21,'drop'), (26.88,'chimes'),
                       (28.42,'duo'), (32,'rest'), (34.74,'ensemble'), (38.27,'bass'),
-                      (39.4,'x'), (41.74,'cross'), (42.3,'F2'), (45.4,'F2'),
-                      (46.42,'air'), (50.77,'peak'), (53.96,'pluck'), (54.19,'stroke'),
+                      (39.4,'x'), (41.74,'cross'), (42.3,'F2'), (44.9,'left'), (45.3,'stop'), (45.4,'F2'),
+                      (46.42,'air'), (46.8,'right'), (47.2,'stop'), (50.77,'peak'), (53.96,'pluck'), (54.19,'stroke'),
                       (54.64,'release'), (58.92,'mist')]:
         wait(t)
+        if action in ('left','right','stop'):
+            if action=='stop':
+                page.keyboard.up('ArrowLeft')
+                page.keyboard.up('ArrowRight')
+            else:
+                page.keyboard.down('Arrow'+action.title())
+            continue
         if action in ('x', 'F2'):
             page.keyboard.press(action)
             continue

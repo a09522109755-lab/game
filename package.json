@@ -10,7 +10,7 @@
     "test:sync": "node sync/sync.test.js",
     "build:campaign": "node build.js --campaign",
     "build:all": "npm run build && npm run build:sync && npm run build:campaign",
-    "test:campaign": "node tests/campaign.test.js"
+    "test:campaign": "node tests/campaign.test.js && node tests/hall.test.js"
   },
   "keywords": [],
   "author": "",

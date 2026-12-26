@@ -51,6 +51,9 @@ def verify(root, page, base, folder, retry):
     page.keyboard.press('Enter')
     wait('window.runFrame?.time>800')
     snap('shrine')
+    if not retry:
+        wait('runFrame.enemies.some(e=>e.dash?.ticks>=18 && e.dash.ticks<55)')
+        snap('parasol')
     wait('runFrame.enemies.some(e=>e.kind===2 && e.phase===3 && !runFrame.reveal && e.age>120)',150000)
     snap('fox')
     wait("document.body.dataset.scene==='crossing'")
@@ -76,6 +79,10 @@ def verify(root, page, base, folder, retry):
         return
     wait('runFrame.time>=2070')
     snap('ensemble')
+    wait('runFrame.clock>=44.7')
+    snap('drum')
+    wait('runFrame.clock>=57.9')
+    snap('mist')
     wait('runFrame.arrival?.elapsed>3.7')
     snap('arrival')
     wait("runFrame.track==='boss' && runFrame.clock>2")
@@ -164,4 +171,15 @@ def retry_check(page,wait,snap,profile,entry,saved):
     page.goto(page.url.replace('test-replay.html','campaign.html'))
     page.wait_for_selector('#home button')
     assert profile()['coins']==bank and profile()['campaignBest']==lost['score']
+    # Spend the actual loss payout on the shipping page. Re-open before
+    # the next run to rule out a cosmetic-only or memory-only purchase.
+    page.locator('[data-skill="lives"]').click()
+    assert profile()['coins']==bank-150 and profile()['skills']['lives']==1
+    page.screenshot(path=folder/'purchase.png')
+    page.reload()
+    page.wait_for_selector('#home button')
+    assert profile()['coins']==bank-150
+    page.keyboard.press('Enter')
+    page.wait_for_selector('#play:visible')
+    assert page.locator('#stats strong').nth(2).inner_text()=='♥'*6
     print('retry OK',entry,lost,flush=True)

@@ -391,6 +391,12 @@ test('one continuous run from the grove to the finale settles rewards once',()=>
  assert.equal(boss.life,stage.life)
  assert.equal(boss.power,stage.power)
  play(boss)
+ assert.ok(boss.defeated&&boss.outro)
+ if(boss.audioAt<boss.outro.end){
+   boss.complete()
+   assert.ok(!boss.over)
+   boss.advance(boss.outro.end)
+ }
  const score=boss.score
  boss.complete();boss.complete()
  assert.ok(boss.won&&boss.defeated)

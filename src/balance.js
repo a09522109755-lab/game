@@ -9,5 +9,5 @@ export const rewards={
  oni:    {chance:1,value:20},
  spell:  {chance:1,value:20}
 }
-export const health={lamp:9,mask:29,parasol:12,rushParasol:16,crane:8,oni:76}
+export const health={lamp:10,mask:29,parasol:12,rushParasol:14,crane:6,oni:76}
 export const phaseHP=[620,740,840,990]
