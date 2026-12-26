@@ -75,7 +75,7 @@ def verify(root, page, base, folder, retry):
     assert page.evaluate("field===document.querySelector('#field canvas')")
     snap('grove')
     if retry:
-        retry_check(page,wait,snap,profile,entry,saved)
+        retry_check(page,wait,snap,profile,entry,saved,folder)
         return
     wait('runFrame.time>=2070')
     snap('ensemble')
@@ -114,7 +114,7 @@ def verify(root, page, base, folder, retry):
     assert page.locator('#title').is_visible()
 
 
-def retry_check(page,wait,snap,profile,entry,saved):
+def retry_check(page,wait,snap,profile,entry,saved,folder):
     """Use real X and pause, then stop dodging so normal bullets cause failure."""
     bank=saved['coins']
     def match(n):

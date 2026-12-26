@@ -19,7 +19,7 @@
 2. `crossing` 繪製交接摘要，約 5.2 秒自動出發，手動確認至少留 450 毫秒讓舊曲淡出。等待素材就緒，Esc 或失焦凍結倒數。回標題會使舊的載入請求失效。準備失敗可重載，無須重結算。
 3. [enterGrove](campaign/run.js) 依角色 ID 從竹林角色定義建立新局，使用同一技能等級。provisions 從同一快照套用 relay 保底，生命與 X 取原值與下限的較大值。重試不疊加。技能替換成千櫻結界。等級由 Power 重算，傷害餘額從零起算。新建玩家位置、浮游砲、物件池、敵人與事件游標。不同於竹林內部的 [arrival.carry](sync/arrival.js)，不帶入第一關的技能函式、保護幀或上一關暫態。
 4. [Grove](campaign/grove.js) 使用 [共用解碼與播放](sync/playback.js) 以及既有 Transport。道中結束的 `over` 同時有 `arrival`，不可當作最終勝利。Boss 放完尾聲才結算。暫停會停音訊及模擬。重試銷毀舊播放來源、輸出與技能，以原快照重開竹林。離開後僅保留可重用的解碼快取。
-5. 第二關失敗或兩關通關時只寫連戰最高分 `campaignBest`，通關另增 `campaignClears`。不重計神社獎勵，竹林沒有獨立金幣規則。共用 `tsukikage.v1`，無舊欄位時向下相容。校正初值可取同源竹林偏好，連戰另存 `campaignOffset`。關卡快照不寫入存檔。
+5. 第二關失敗或兩關通關時入帳本輪可領取的竹林金幣，並寫連戰最高分 `campaignBest`，通關另增 `campaignClears`。不重計神社及同一交接點已支付的樂手獎勵。共用 `tsukikage.v1`，無舊欄位時向下相容。校正初值可取同源竹林偏好，連戰另存 `campaignOffset`。關卡快照不寫入存檔。
 
 ### 目前邊界
 
@@ -35,7 +35,7 @@
 - battle.js 統一處理輸入、物件池、相對運動碰撞、擦彈、炸彈、擊破與結算事件。
 - render.js 只讀取戰鬥狀態，使用預先繪製的彈圖及分層背景。介面採 DOM，鍵盤和滑鼠共用動作。
 - audio.js 負責效果音和兩路音量，music.js 以 Web Audio 解碼、快取、交叉淡化和循環曲檔。切換場景時以請求序號使過期的解碼結果失效。
-- save.js 以版本化本機資料保存結算與設定。未來商店應在扣款前核對各項上限與價格，並在開局時由存檔產生角色屬性快照。試玩版不扣款、不套用未開放技能、不解鎖不存在的關卡。
+- save.js 沿用版本化存檔。purchase 以 progression.js 的清單檢查等級、價格及餘額，寫入失敗回復扣款與等級。
 - balance.js 集中定義升級門檻、掉落機率、點數與生命值。power.js 只在擊破時透過 Battle.random 抽取一次。可傳入固定亂數產生器重現掉落，敵人編隊和射擊時序不受亂數影響。
 - cutins.js 繪製招式立繪和勝利演出。shrine.js 的 intro 設定立繪時間，期間不產生 Boss 攻擊且雙方不會互相造成傷害。
 
@@ -55,7 +55,7 @@
 | fast、slow、radius、graze | 每幀移速、低速、判定半徑與擦彈距離 |
 | lives、bombs、hitInvincibility、magnet | 初始生命、必殺技次數、受擊無敵幀與吸收距離 |
 | damage、shotRadius、shotInterval、shotCapacity | 單發傷害、子彈半徑、正整數射擊間隔與子彈池容量 |
-| grazePoints、coinRate | 擦彈得分與金幣倍率 |
+| grazePoints | 擦彈得分。金幣依敵人分類，不受角色屬性影響 |
 | prepare(g)、fire(g) | 拾取道具後更新角色專屬物件，冷卻歸零時發射 |
 | skill、ultimate | 可選特殊技能與 X 鍵必殺技 |
 
@@ -66,8 +66,18 @@
 沿用 `tsukikage.v1`。新增的 `selectedCharacter`、`unlockedCharacters` 和 `defeatedBosses` 與原本的數字關卡進度 `unlocked` 分開。舊存檔若有通關紀錄且缺少 Boss 欄位，會補記唯一既有 Boss 夕霧。載入只在記憶體補齊欄位，下一次設定或結算時一併寫入。
 
 - 設定 `unlock: {boss: 'yugiri'}` 可依過往及新通關紀錄解鎖。特殊條件可設定 `unlock: {when: (profile, run) => run.won && run.graze >= 100}`。同時指定時任一成立即解鎖。若兩項必須同時達成，在 when 內合併判斷即可。條件只在結算時檢查，已解鎖的角色不會因下一局失敗而消失。
-- 未來介面呼叫 `selectCharacter(save, id)` 驗證名冊和持有狀態，回傳 true 後呼叫 `write()` 儲存。未知或未解鎖的選角會退回起始角色。`main.js` 開局時已使用 `selectedHero(save)`。
-- 金幣、七項永久技能等級、最高分與關卡進度皆由所有角色共用。開局時 `prepareHero` 複製基礎數值和門檻，將 `save.skills` 傳給共用的 `growthRules`。每條規則以技能鍵註冊，只調整該局屬性，例如日後可定義 `lives: (hero, level) => { hero.lives += level }`。正式版規則目前留空，既有預留技能值不會改動本版平衡。測試可透過第四參數 `growth` 注入規則。
+- 大廳呼叫 `selectCharacter(save, id)` 驗證名冊和持有狀態，回傳 true 後呼叫 `write()` 儲存。未知或未解鎖的選角會退回起始角色。`main.js` 開局時已使用 `selectedHero(save)`。
+- 金幣和四項永久等級由全角色共用。只有 progression.js 內的 lives、bombs、guard、magnet 會被套用。其他舊欄位原樣保留，不參與讀值。prepareHero 在新局複製屬性，跨關由原生命與 X 套保底，不再疊加起始加成。受傷保護和吸附距離沿用升級值。
+
+### 擊殺與入帳
+
+Battle.hurt 及 SyncBattle.hurt 在首次致死時呼叫 credit。Boss、碰撞消失、自然離場及霧散皆不走小怪獎勵。神社的 settle 保護關卡來源與重複結算。竹林只在兩關連戰結算，獨立測試不讀寫錢包。campaign/run.js 以不可變的交接快照作為 WeakMap 的鍵，每個交接點有一組已領取起音。每次重試另建待領清單，保留前次已領取的集合。當前譜面保證每次起音只對應一名樂手，若未來同一時間出現多體，需改用獨立編隊成員 ID。
+
+道中過場只傳遞本局帳本。finishCampaign 在失敗或完整尾聲後才入帳，對局及帳本各自標記已支付。重試、暫停及重新整理不重播結算。尚未入帳的擊殺在中途棄局或重新整理時作廢。未設伺服器或跨分頁交易，請勿同時開啟多個寫入相同存檔的分頁。
+
+### 衝鋒
+
+各關負責指定敵人與起手條件。src/rush.js 在 60 Hz 的移動步驟鎖定方向、維持預警、直線離場並繪製指引。沿用既有接觸半徑，繪製位於敵彈底層。竹林還需已演奏、非休止、非霧散，沒有另建音樂時鐘。
 
 ## 劇情接口
 
